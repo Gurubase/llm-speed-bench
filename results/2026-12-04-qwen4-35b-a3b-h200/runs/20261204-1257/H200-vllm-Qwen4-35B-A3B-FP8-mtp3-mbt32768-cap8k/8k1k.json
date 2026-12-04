@@ -1,0 +1,72 @@
+{
+  "llm": {
+    "url": "http://127.0.0.1:8000/v1/chat/completions",
+    "model": "bench",
+    "max_tokens": 1024,
+    "ignore_eos": true,
+    "input_tokens": 8192,
+    "dataset": {
+      "path": "/corpus/wikipedia-en.txt",
+      "format": "txt"
+    },
+    "tokenizer": "/hf/hub/models--Qwen--Qwen4-35B-A3B-FP8/snapshots/4d35041fcd017a5608bd83bb65388757919d029c/tokenizer-compat/tokenizer.json",
+    "temperature": 0.7,
+    "extra_body": {
+      "top_p": 0.8,
+      "top_k": 20,
+      "presence_penalty": 1.5,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    }
+  },
+  "manual_load": [
+    {
+      "name": "warm-up",
+      "warmup": true,
+      "duration": 60,
+      "count": 30
+    },
+    {
+      "name": "0.5/s",
+      "duration": 180,
+      "count": 90
+    },
+    {
+      "name": "1/s",
+      "duration": 180,
+      "count": 180
+    },
+    {
+      "name": "1.5/s",
+      "duration": 180,
+      "count": 270
+    },
+    {
+      "name": "2/s",
+      "duration": 180,
+      "count": 360
+    },
+    {
+      "name": "2.5/s",
+      "duration": 180,
+      "count": 450
+    },
+    {
+      "name": "3/s",
+      "duration": 180,
+      "count": 540
+    },
+    {
+      "name": "3.5/s",
+      "duration": 180,
+      "count": 630
+    }
+  ],
+  "load_spread": "poisson",
+  "capacity": {
+    "gpus": 1
+  },
+  "seed": 1,
+  "request_log": true
+}

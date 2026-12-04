@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<title>Qwen/Qwen3.8-27B-FP8 vllm 1k1k mtp=3 mbt=32768</title>
+<style>
+:root{color-scheme:light;
+--page:#f9f9f7;--card:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--ring:rgba(11,11,11,.10);--band:rgba(11,11,11,.025);--bandw:rgba(11,11,11,.06);
+--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#8f5ad8;--s5:#c43d78;--good:#0ca30c;--warn:#fab219;--serious:#ec835a;--crit:#d03b3b;--ref:#52514e;--fillop:.16;--areaop:.10;
+--tip:#ffffff;--tipring:rgba(11,11,11,.14);--shadow:0 8px 24px rgba(11,11,11,.10)}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;
+--page:#0d0d0d;--card:#141413;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--ring:rgba(255,255,255,.10);--band:rgba(255,255,255,.025);--bandw:rgba(255,255,255,.06);
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#a174e6;--s5:#d9568f;--ref:#c3c2b7;--fillop:.30;--areaop:.20;--tip:#232322;--tipring:rgba(255,255,255,.14);--shadow:0 8px 24px rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{color-scheme:dark;
+--page:#0d0d0d;--card:#141413;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--ring:rgba(255,255,255,.10);--band:rgba(255,255,255,.025);--bandw:rgba(255,255,255,.06);
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#a174e6;--s5:#d9568f;--ref:#c3c2b7;--fillop:.30;--areaop:.20;--tip:#232322;--tipring:rgba(255,255,255,.14);--shadow:0 8px 24px rgba(0,0,0,.5)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:28px 16px 64px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-size:22px;letter-spacing:-.015em;margin:0;font-weight:600}
+h2{font-size:15px;font-weight:600;margin:32px 0 10px}
+h3{font-size:13px;font-weight:600;margin:16px 0 6px}
+p{margin:6px 0}
+.muted{color:var(--muted)}
+button.theme{background:var(--card);color:var(--ink2);border:1px solid var(--ring);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--ring);border-radius:10px;padding:12px 14px}
+.card .label{color:var(--ink2);font-size:12px}
+.card .value{font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.card .note{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.alarm{color:var(--crit)}
+.card.alarm{border-color:var(--crit)}
+.mark::before{content:"! ";font-weight:700}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.chart{background:var(--card);border:1px solid var(--ring);border-radius:10px;padding:12px 14px 8px;min-width:0}
+.chart h3{margin:0}
+.chart .sub{color:var(--muted);font-size:12px;margin:1px 0 6px}
+.holder{position:relative}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2);margin:2px 0 4px}
+.legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.legend i.dash{border-top-style:dashed}
+.legend i.box{height:10px;border:0;border-radius:2px;opacity:.6}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+svg text.lab,svg .band-l{fill:var(--ink2)}
+svg .halo{fill:var(--ink2);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
+svg .fill{opacity:var(--fillop)}svg .area{opacity:var(--areaop)}
+svg:focus{outline:2px solid var(--s1);outline-offset:2px;border-radius:4px}
+#tip,.ptip{pointer-events:none;z-index:10;background:var(--tip);border:1px solid var(--tipring);border-radius:8px;box-shadow:var(--shadow);padding:8px 10px;font-size:12px;display:none}
+#tip{position:fixed;min-width:180px}.ptip{position:absolute;top:22px;opacity:.96}
+#tip .h,.ptip .h{color:var(--ink2);margin-bottom:4px;white-space:nowrap}
+#tip .r,.ptip .r{display:flex;align-items:center;gap:8px;white-space:nowrap;line-height:1.7}
+#tip .r i,.ptip .r i{width:12px;border-top:2px solid;flex:none}
+#tip .r i.dash,.ptip .r i.dash{border-top-style:dashed}
+#tip .r i.box,.ptip .r i.box{height:10px;border:0;border-radius:2px;opacity:.6}
+#tip .r b,.ptip .r b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;min-width:56px}
+#tip .r span,.ptip .r span{color:var(--ink2)}
+section.box,.table-wrap{background:var(--card);border:1px solid var(--ring);border-radius:10px;padding:8px 12px}
+.table-wrap{overflow-x:auto;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--grid);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th:first-child,td:first-child,td.name,th.name{text-align:left}
+th{color:var(--ink2);font-weight:500;font-size:12px}
+td.name{overflow-wrap:anywhere;white-space:normal}
+td.run{text-align:left}
+td.tier{text-align:left;white-space:normal;min-width:140px}td.cap{white-space:normal;min-width:150px}
+tr.warm td{color:var(--muted)}
+.bar{height:6px;background:var(--grid);border-radius:3px;min-width:120px}
+.bar>span{display:block;height:100%;background:var(--s1);border-radius:3px}
+.bar.alarm>span{background:var(--crit)}
+dl.config{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}
+dl.config dt{color:var(--muted)}dl.config dd{margin:0}
+footer{margin-top:40px;color:var(--muted);font-size:12px;border-top:1px solid var(--grid);padding-top:12px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Qwen/Qwen3.8-27B-FP8 vllm 1k1k mtp=3 mbt=32768</h1>
+    <div class="muted">Generated 2026-12-04 07:21:30 UTC. Duration 8:05. Status: <span class="">success</span>.</div>
+  </div>
+  <button class="theme" id="theme" type="button" hidden>Theme</button>
+</header>
+<div class="cards">
+  <div class="card"><div class="label">Requests</div><div class="value">1,040</div><div class="note">warm-up excluded</div></div>
+  <div class="card"><div class="label">429 rate limited</div><div class="value">0</div><div class="note">0.0% of results</div></div>
+  <div class="card"><div class="label">503 unavailable</div><div class="value">0</div><div class="note">0.0% of results</div></div>
+  <div class="card"><div class="label">TTFT p95</div><div class="value">16.6 s</div><div class="note">turn 1</div></div>
+  <div class="card"><div class="label">E2E p95</div><div class="value">45.9 s</div><div class="note">turn 1</div></div>
+</div>
+<noscript><p class="muted">The charts need JavaScript; the tables below do not.</p></noscript>
+<section id="capacity">
+  <h2>Throughput and interactivity</h2>
+  <div class="grid"><div class="chart" id="pareto"></div></div>
+  <h3>Capacity</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th class="name">SLO</th><th>this run</th></tr></thead>
+    <tbody>
+      <tr><td class="tier"><b>conversational</b><div class="muted">TTFT p99 &lt;= 2,000 ms, TPOT p99 &lt;= 100 ms</div></td><td class="cap"><b>concurrency 32</b><div class="muted">2857 tok/s per GPU, 93.5 tok/s per user</div></td></tr>
+      <tr><td class="tier"><b>interactive</b><div class="muted">TTFT p99 &lt;= 500 ms, TPOT p99 &lt;= 30 ms</div></td><td class="cap"><b>concurrency 8</b><div class="muted">1201 tok/s per GPU, 156.7 tok/s per user</div></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">The highest concurrency, or for open-loop stages the highest arrival rate, at which the 99th percentile of the time to first token and of the time per output token (each answer's mean, then the 99th percentile across answers) are both within the limits. The default tiers are MLPerf Inference's conversational and interactive limits for Llama3.1-8B. An open-loop stage's arrivals are its planned rate, and its requests in flight the mean by Little's law: the rate times the mean time of an answer. A point has as few as 16 requests, and below 100 the p99 is close to the slowest one.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th class="name">Stage</th><th>Concurrency</th><th>Arrivals/s</th><th>In flight</th><th>Requests</th><th>Input tok p50</th><th>tok/s per user</th><th>tok/s per GPU</th><th>TTFT p50</th><th>TTFT p99</th><th>TPOT p50</th><th>TPOT p99</th><th>conversational</th><th>interactive</th></tr></thead>
+    <tbody>
+      <tr><td class="name">c=1</td><td>1</td><td>0.21</td><td>1.0</td><td>16</td><td>1036</td><td>211.7</td><td>215</td><td>101</td><td>107</td><td>4.5</td><td>5.0</td><td>yes</td><td>yes</td></tr>
+      <tr><td class="name">c=2</td><td>2</td><td>0.36</td><td>2.0</td><td>16</td><td>1036</td><td>185.4</td><td>372</td><td>125</td><td>211</td><td>5.2</td><td>5.9</td><td>yes</td><td>yes</td></tr>
+      <tr><td class="name">c=4</td><td>4</td><td>0.68</td><td>4.0</td><td>16</td><td>1036</td><td>170.1</td><td>694</td><td>129</td><td>243</td><td>5.7</td><td>6.2</td><td>yes</td><td>yes</td></tr>
+      <tr><td class="name">c=8</td><td>8</td><td>1.17</td><td>8.0</td><td>32</td><td>1036</td><td>156.7</td><td>1201</td><td>130</td><td>455</td><td>6.1</td><td>7.2</td><td>yes</td><td>yes</td></tr>
+      <tr><td class="name">c=16</td><td>16</td><td>1.96</td><td>16.0</td><td>64</td><td>1036</td><td>133.3</td><td>2009</td><td>150</td><td>862</td><td>7.0</td><td>8.6</td><td>yes</td><td><span class="muted">no</span></td></tr>
+      <tr><td class="name">c=32</td><td>32</td><td>2.79</td><td>32.0</td><td>128</td><td>1036</td><td>93.5</td><td>2857</td><td>174</td><td>1,736</td><td>10</td><td>13</td><td>yes</td><td><span class="muted">no</span></td></tr>
+      <tr><td class="name">c=64</td><td>64</td><td>3.48</td><td>64.0</td><td>256</td><td>1036</td><td>56.4</td><td>3566</td><td>304</td><td>3,411</td><td>17</td><td>22</td><td><span class="muted">no</span></td><td><span class="muted">no</span></td></tr>
+      <tr><td class="name">c=128</td><td>128</td><td>3.42</td><td>128.0</td><td>512</td><td>1036</td><td>29.5</td><td>3499</td><td>4,577</td><td>31,401</td><td>28</td><td>41</td><td><span class="muted">no</span></td><td><span class="muted">no</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">tok/s per user is the median over answers of their output tokens over the time from their first token to their end; tok/s per GPU is all output of the stage over its span, from the first request sent to the last answer's end, divided by the GPUs. Input tokens are as the server or the tokenizer counted them, chat template included when the server counted.</p>
+</section>
+<section id="load-section">
+  <h2>Load</h2>
+  <div class="grid" id="load"></div>
+</section>
+
+<section id="latency-section">
+  <h2>Latency</h2>
+  <div class="grid" id="latency"></div>
+</section>
+
+<section id="goodput">
+  <h2>Goodput</h2>
+  <p class="muted">No SLO was set, so goodput was not computed.</p>
+</section>
+
+<section id="outcomes">
+  <h2>Outcomes</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th class="name">Outcome</th><th>Count</th><th>Share</th><th class="name">&nbsp;</th></tr></thead>
+    <tbody>
+      <tr><td class="name">ok</td><td>1,040</td><td>100.0%</td><td class="name"><div class="bar"><span style="width: 100.00%"></span></div></td></tr>
+      <tr><td class="name">429 rate limited</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">503 unavailable</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">other 5xx</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">other 4xx</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">timeout</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">network error</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">stream cut</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">error event in stream</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+      <tr><td class="name">interrupted (in flight when cut)</td><td>0</td><td>0.0%</td><td class="name"><div class="bar"><span style="width: 0.00%"></span></div></td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="tokens">
+  <h2>Answers' output <span class="muted">(in tokens)</span></h2>
+  <p>1,064,960 tokens over 1040 answers, 2250.8 tokens/s from the first send to the last answer&#39;s end</p>
+  <p>Prefix cache: prompts sent as they are.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th class="name">Metric</th><th>Count</th><th>p50</th><th>p90</th><th>p95</th><th>p99</th><th>Max</th><th>Mean</th></tr></thead>
+    <tbody>
+      <tr><td class="name">Output per answer (tokens)</td><td>1,040</td><td>1,024</td><td>1,024</td><td>1,024</td><td>1,024</td><td>1,024</td><td>1,024</td></tr>
+      <tr><td class="name">TPOT, ms per output token</td><td>1,040</td><td>19</td><td>32</td><td>35</td><td>39</td><td>44</td><td>20</td></tr>
+      <tr><td class="name">Output tokens/s per answer</td><td>1,040</td><td>47</td><td>138</td><td>168</td><td>212</td><td>252</td><td>63</td></tr>
+      <tr><td class="name">ITL, ms between content events</td><td>396,465</td><td>47</td><td>118</td><td>134</td><td>189</td><td>12,221</td><td>54</td></tr>
+      <tr><td class="name">Input tokens</td><td>1,040</td><td>1,036</td><td>1,036</td><td>1,036</td><td>1,036</td><td>1,036</td><td>1,036</td></tr>
+      <tr><td class="name">Scheduling lag, ms</td><td>1,040</td><td>0.1</td><td>8.0</td><td>17</td><td>28</td><td>34</td><td>2.3</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="stages">
+  <h2>Stages</h2>
+  <div class="grid" id="stagecharts"><div class="chart" id="stage-outcomes"></div><div class="chart" id="stage-dist"></div></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th class="name">Stage</th><th>Iterations</th><th>OK</th><th>Goodput</th><th>429</th><th>503</th><th>Other 5xx</th><th>Timeout</th><th>Network</th><th>Cut</th><th>TTFT p50</th><th>TTFT p95</th><th>E2E p50</th><th>E2E p95</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="name">warm-up</td><td>8</td><td>8</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>137</td><td>293</td><td>5,685</td><td>6,289</td></tr>
+      <tr><td>2</td><td class="name">c=1</td><td>16</td><td>16</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>101</td><td>107</td><td>4,710</td><td>5,162</td></tr>
+      <tr><td>3</td><td class="name">c=2</td><td>16</td><td>16</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>125</td><td>211</td><td>5,493</td><td>6,152</td></tr>
+      <tr><td>4</td><td class="name">c=4</td><td>16</td><td>16</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>129</td><td>243</td><td>6,017</td><td>6,602</td></tr>
+      <tr><td>5</td><td class="name">c=8</td><td>32</td><td>32</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>130</td><td>454</td><td>6,526</td><td>7,435</td></tr>
+      <tr><td>6</td><td class="name">c=16</td><td>64</td><td>64</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>150</td><td>805</td><td>7,679</td><td>8,906</td></tr>
+      <tr><td>7</td><td class="name">c=32</td><td>128</td><td>128</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>174</td><td>1,734</td><td>10,940</td><td>13,691</td></tr>
+      <tr><td>8</td><td class="name">c=64</td><td>256</td><td>256</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>304</td><td>3,409</td><td>18,148</td><td>22,036</td></tr>
+      <tr><td>9</td><td class="name">c=128</td><td>512</td><td>512</td><td>-</td><td class="">0</td><td class="">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4,577</td><td>19,640</td><td>34,646</td><td>50,158</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Times in milliseconds. A warm-up stage is left out of the whole test's figures.</p>
+</section>
+<section id="steady">
+  <h2>Steady state, from the request records</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th class="name">Stage</th><th>Settle excluded (s)</th><th>Requests</th><th>Succeeded</th><th>No first token</th><th>503</th><th>Other failure</th><th>Within SLO</th><th>First token p50</th><th>p95 [95% CI]</th><th>Total p50</th><th>p95 [95% CI]</th></tr></thead>
+    <tbody>
+      <tr class="warm"><td class="name">warm-up</td><td>11</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      <tr><td class="name">c=1</td><td>11</td><td>13</td><td>13</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>102</td><td>107 [104-107]</td><td>4,648</td><td>5,153 [5,123-5,162]</td></tr>
+      <tr><td class="name">c=2</td><td>11</td><td>10</td><td>10</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>124</td><td>134 [128-139]</td><td>5,619</td><td>6,128 [6,098-6,152]</td></tr>
+      <tr><td class="name">c=4</td><td>11</td><td>7</td><td>7</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>129</td><td>129 [129-129]</td><td>5,584</td><td>6,135 [6,088-6,154]</td></tr>
+      <tr><td class="name">c=8</td><td>11</td><td>15</td><td>15</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>127</td><td>261 [162-269]</td><td>6,323</td><td>7,036 [6,600-7,435]</td></tr>
+      <tr><td class="name">c=16</td><td>11</td><td>32</td><td>32</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>133</td><td>229 [212-237]</td><td>7,384</td><td>8,681 [8,514-8,731]</td></tr>
+      <tr><td class="name">c=32</td><td>11</td><td>84</td><td>84</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>152</td><td>318 [265-342]</td><td>10,607</td><td>12,722 [12,464-13,649]</td></tr>
+      <tr><td class="name">c=64</td><td>14</td><td>190</td><td>190</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>271</td><td>401 [398-445]</td><td>17,502</td><td>20,714 [20,338-22,177]</td></tr>
+      <tr><td class="name">c=128</td><td>22</td><td>384</td><td>384</td><td>0</td><td>0</td><td>0</td><td>100.0%</td><td>4,516</td><td>19,039 [18,165-19,652]</td><td>34,623</td><td>47,442 [46,263-50,158]</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Times in milliseconds, of turn 1. At the start of each stage the requests of iterations that began within max(the sliding window, the previous stage's p95 total) are left out, so the system is not measured before it settles at the new load. The window is half the shortest stage past warm-up, from 10 to 60 seconds. p99 needs 100 answers.</p>
+</section>
+<section id="steps">
+  <h2>Steps</h2>
+  <h3>1. turn 1</h3>
+  <p class="muted">1,048 succeeded, 0 failed.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th class="name">Metric (ms)</th><th>Count</th><th>p50</th><th>p90</th><th>p95</th><th>p99</th><th>Max</th><th>Mean</th></tr></thead>
+    <tbody>
+      <tr><td class="name">TTFB</td><td>1,040</td><td>1.1</td><td>1.7</td><td>3.3</td><td>8.8</td><td>16</td><td>1.4</td></tr>
+      <tr><td class="name">First event</td><td>1,040</td><td>2,873</td><td>6,822</td><td>16,594</td><td>30,611</td><td>31,777</td><td>3,673</td></tr>
+      <tr><td class="name">First token (TTFT)</td><td>1,040</td><td>2,873</td><td>6,822</td><td>16,594</td><td>30,611</td><td>31,777</td><td>3,673</td></tr>
+      <tr><td class="name">Total (E2E)</td><td>1,040</td><td>21,581</td><td>41,580</td><td>45,861</td><td>58,835</td><td>67,166</td><td>24,269</td></tr>
+      <tr><td class="name">Gap p50 per stream</td><td>1,040</td><td>36</td><td>61</td><td>61</td><td>62</td><td>62</td><td>43</td></tr>
+      <tr><td class="name">Gap p95 per stream</td><td>1,040</td><td>120</td><td>164</td><td>172</td><td>180</td><td>187</td><td>113</td></tr>
+      <tr><td class="name">Gap max per stream</td><td>1,040</td><td>235</td><td>1,382</td><td>4,114</td><td>9,275</td><td>12,221</td><td>730</td></tr>
+    </tbody>
+  </table></div>
+  <p><span class="">ok 1,040</span>&emsp;</p>
+</section>
+
+<section id="config">
+  <h2>Configuration</h2>
+  <p class="muted">The shape of the load only. Addresses, headers, bodies, credentials and test data are not in this file.</p>
+  <dl class="config">
+  </dl>
+  <h3>Planned stages</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th class="name">Name</th><th>Duration (s)</th><th>Concurrency</th><th>Iterations</th><th>Warm-up</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="name">warm-up</td><td>-</td><td>4</td><td>8</td><td>yes</td></tr>
+      <tr><td>2</td><td class="name">c=1</td><td>-</td><td>1</td><td>16</td><td>no</td></tr>
+      <tr><td>3</td><td class="name">c=2</td><td>-</td><td>2</td><td>16</td><td>no</td></tr>
+      <tr><td>4</td><td class="name">c=4</td><td>-</td><td>4</td><td>16</td><td>no</td></tr>
+      <tr><td>5</td><td class="name">c=8</td><td>-</td><td>8</td><td>32</td><td>no</td></tr>
+      <tr><td>6</td><td class="name">c=16</td><td>-</td><td>16</td><td>64</td><td>no</td></tr>
+      <tr><td>7</td><td class="name">c=32</td><td>-</td><td>32</td><td>128</td><td>no</td></tr>
+      <tr><td>8</td><td class="name">c=64</td><td>-</td><td>64</td><td>256</td><td>no</td></tr>
+      <tr><td>9</td><td class="name">c=128</td><td>-</td><td>128</td><td>512</td><td>no</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Steps</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>ID</th><th class="name">Name</th><th>Stream</th><th>Timeout (s)</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="name">turn 1</td><td>yes</td><td>-</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>Written by Ddosify. This file is self-contained and loads nothing from the network.</footer>
+</main>
+<script type="application/json" id="data">{"slo":{"ft":0,"total":0},"rateUnit":"s","window":11,"itlName":"ITL","stages":[{"name":"warm-up","warmup":true,"start":0.251,"end":12.251,"iterations":8,"ok":8,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":136.5,"p95":293.4,"p99":293.4,"min":122,"max":293.4},"total":{"p50":5684.9,"p95":6289,"p99":6289,"min":5140.6,"max":6289}},{"name":"c=1","warmup":false,"start":12.251,"end":89.251,"iterations":16,"ok":16,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":101,"p95":107.4,"p99":107.4,"min":98,"max":107.4},"total":{"p50":4709.9,"p95":5161.7,"p99":5161.7,"min":4064.6,"max":5161.7}},{"name":"c=2","warmup":false,"start":89.251,"end":132.751,"iterations":16,"ok":16,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":125,"p95":210.5,"p99":210.5,"min":115.8,"max":210.5},"total":{"p50":5493.2,"p95":6151.8,"p99":6151.8,"min":4597,"max":6151.8}},{"name":"c=4","warmup":false,"start":132.751,"end":156.501,"iterations":16,"ok":16,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":128.9,"p95":243.3,"p99":243.3,"min":118,"max":243.3},"total":{"p50":6017.4,"p95":6602.2,"p99":6602.2,"min":4877,"max":6602.2}},{"name":"c=8","warmup":false,"start":156.501,"end":184.001,"iterations":32,"ok":32,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":130.1,"p95":454.3,"p99":454.6,"min":122.7,"max":454.6},"total":{"p50":6526.3,"p95":7435,"p99":7527.9,"min":4499.1,"max":7527.9}},{"name":"c=16","warmup":false,"start":184.001,"end":216.251,"iterations":64,"ok":64,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":150.4,"p95":804.8,"p99":861.9,"min":110.9,"max":861.9},"total":{"p50":7678.9,"p95":8905.9,"p99":9378,"min":6032.4,"max":9378}},{"name":"c=32","warmup":false,"start":216.251,"end":262.500999999,"iterations":128,"ok":128,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":174.2,"p95":1733.8,"p99":1735.8,"min":128.7,"max":1736},"total":{"p50":10940,"p95":13690.7,"p99":14414,"min":7589,"max":14581.6}},{"name":"c=64","warmup":false,"start":262.500999999,"end":335.751,"iterations":256,"ok":256,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":303.8,"p95":3409.2,"p99":3411.1,"min":138.9,"max":3411.2},"total":{"p50":18147.6,"p95":22035.5,"p99":22989,"min":11829.6,"max":23405.1}},{"name":"c=128","warmup":false,"start":335.751,"end":485.088,"iterations":512,"ok":512,"good":null,"rejected":0,"rateLimited":0,"otherFail":0,"ft":{"p50":4577,"p95":19640.1,"p99":31400.5,"min":2238.6,"max":31776.9},"total":{"p50":34645.8,"p95":50157.8,"p99":63530.4,"min":19938.4,"max":67165.6}}],"ts":{"t":[0.251,1.501,2.751,4,5.001,6.251,7.501,8.751,10.001,11.001,12.251,13.5,14.5,15.5,16.751,17.751,19.001,20.251,21.251,22.501,23.751,25.001,26.251,27.501,28.501,29.501,30.751,31.751,33.000999999,34.250999999,35.251,36.501,37.751,39.001,40.251,41.252,42.501,43.501,44.751,46.001,47.001,48.251,49.251,50.251,51.251,52.501,53.75,54.751,56.001,57.25,58.25,59.251,60.251,61.501,62.751,64.001,65.251,66.501,67.501,68.751,69.751,71.001,72.001,73.001,74.001,75.001,76.251,77.5,78.501,79.751,81.001,82.001,83.251,84.501,85.75,86.751,88,89.251,90.5,91.501,92.75,93.751,94.751,96.001,97.251,98.501,99.502,100.751,102.001,103.001,104.25,105.251,106.251,107.251,108.501,109.751,110.751,111.751,112.751,114.001,115.001,116.251,117.501,118.751,119.752,121.001,122.251,123.501,124.751,126.001,127.001,128.251,129.251,130.501,131.751,132.751,134.001,135.251,136.501,137.751,139.001,140.251,141.251,142.501,143.751,145.001,146.251,147.5,148.5,149.501,150.751,152,153.001,154.25,155.251,156.501,157.501,158.501,159.501,160.751,161.751,163,164.002,165.251,166.501,167.751,168.751,170,171.001,172.251,173.5,174.5,175.501,176.751,178.002,179.251,180.501,181.501,182.75,184.001,185.001,186.001,187.001,188.25,189.251,190.501,191.501,192.501,193.751,195.001,196.25,197.251,198.251,199.501,200.501,201.751,203.001,204.001,205.251,206.251,207.501,208.75,209.751,210.751,211.751,212.751,214,215.001,216.251,217.501,218.501,219.501,220.751,221.751,223,224.001,225.001,226.25,227.25,228.251,229.251,230.251,231.501,232.501,233.751,234.751,236.001,237.001,238.251,239.251,240.251,241.501,242.751,244.001,245.001,246.251,247.251,248.501,249.75,250.751,252,253.001,254.251,255.501,256.500999999,257.500999999,258.750999999,260.000999999,261.250999999,262.500999999,263.75,264.750999999,266,267.000999999,268.000999999,269.000999999,270.002,271.250999999,272.500999999,273.5,274.750999999,276.001,277.001,278.251,279.251,280.502,281.75,282.751,283.751,285.001,286.001,287.251,288.251,289.501,290.501,291.75,292.751,294.001,295.001,296.002,297.25,298.251,299.501,300.751,301.751,303.001,304.251,305.501,306.751,307.751,308.752,310.001,311.251,312.501,313.501,314.751,316.001,317.251,318.252,319.501,320.751,321.751,322.751,324.001,325.001,326.25,327.251,328.501,329.751,331.001,332.001,333.251,334.501,335.751,336.751,338.001,339.251,340.501,341.751,343.001,344.251,345.501,346.501,347.75,348.751,349.751,350.751,352.001,353.001,354.251,355.501,356.751,358,359.001,360.001,361.001,362.002,363.251,364.25,365.501,366.751,367.751,369.001,370.002,371.251,372.251,373.501,374.751,376.001,377.25,378.251,379.501,380.75,381.751,383.001,384.251,385.251,386.5,387.75,388.75,389.751,390.751,392.001,393.251,394.251,395.501,396.501,397.75,398.751,399.751,401,402.251,403.501,404.751,405.751,407.002,408.252,409.251,410.501,411.751,413.001,414.001,415.251,416.502,417.751,419.001,420.251,421.5,422.752,424.001,425.001,426.251,427.251,428.502,429.751,431,432.001,433.001,434.251,435.501,436.501,437.751,438.751,440.001,441.001,442.251,443.501,444.501,445.751,446.751,448.001,449.251,450.501,451.751,452.751,454.001,455.001,456.001,457.001,458.251,459.502,460.75,462,463.001,464.251,465.251,466.501,467.75,468.751,470.001,471.001,472.001,473.002,474.251,475.501,476.751,478.001,479.251,480.501,481.751,483.001,484.251,485.088],"target":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"achieved":[null,null,null,null,null,null,null,null,null,null,0.4166666666666667,0.41670139178264853,0.42556813345816663,0.43478260869565216,0.425531914893617,0.2608695652173913,0.17391304347826086,0.17391304347826084,0.17777777777777776,0.26086956521739124,0.17391304347826084,0.17389792191983303,0.17019828099736192,0.2499791684026331,0.2553191489361702,0.1702127659574468,0.1702127659574468,0.17391304347826086,0.2553191489578995,0.170212765971933,0.17391304347826092,0.2608695652173914,0.2608695652173914,0.17391304347826092,0.17021276595744686,0.25529742149604284,0.2553191489361703,0.2553191489361703,0.17021276594296067,0.255319148914441,0.2553191489361702,0.1702127659574468,0.17391304347826086,0.17777777777777778,0.2727272727272727,0.17779358165170245,0.17779358165170234,0.17777777777777778,0.26666666666666666,0.17779358165170234,0.17779358165170234,0.18181818181818182,0.2727272727272727,0.26666666666666666,0.17391304347826086,0.17391304347826075,0.2608468828797495,0.2553191489361701,0.17391304347826075,0.173897921919833,0.2608468828797495,0.2553191489361701,0.1702127659574467,0.17391304347826075,0.17777777777777767,0.2727272727272727,0.18181818181818182,0.16327863499061154,0.18181818181818182,0.2727272727272727,0.17777777777777778,0.18181818181818182,0.26666666666666666,0.2608695652173913,0.2553408800749001,0.1702127659574468,0.17022725338326672,0.34039656199472373,0.33336111342611896,0.2553191489361702,0.2553408800749001,0.425531914893617,0.34782608695652173,0.34782608695652173,0.347795843839666,0.425531914893617,0.5216484089723529,0.34782608695652173,0.347795843839666,0.34782608695652173,0.5217391304347826,0.34782608695652173,0.34782608695652173,0.35555555555555557,0.35555555555555557,0.4444444444444444,0.35558716330340445,0.36363636363636365,0.3333333333333333,0.36363636363636365,0.5,0.36363636363636365,0.35555555555555557,0.34782608695652173,0.3555239534263624,0.35555555555555557,0.34782608695652173,0.3404255319148936,0.3333333333333333,0.2727272727272727,0.3333333333333333,0.3333333333333333,0.3404255319148936,0.3404255319148936,0.33336111342611857,0.5106382978723404,0.5106382978723404,0.5106382978723404,0.5106382978723404,0.425531914893617,0.6666666666666666,0.7272727272727273,0.6666666666666666,0.6666666666666666,0.45454545454545453,0.7272727272727273,0.7272727272727273,0.6531145399624462,0.6667222268522379,0.7659574468085106,0.6808510638297872,0.6809090135330669,0.6808510638297872,0.6809090135330669,0.6086956521739131,1.0434782608695652,1.0666666666666667,1.0908099263703295,1.0908099263703295,1.0666666666666667,0.9090909090909091,1.4545454545454546,1.4544132351604393,1.4544132351604393,1.4222222222222223,0.8,0.9777777777777777,1.3044612575006527,1.391304347826087,1.3043478260869565,1.2767044003745005,0.8695652173913043,1.0435690060005223,1.2173913043478262,1.391183375358664,1.3043478260869565,1.1063829787234043,0.7825406486392484,0.6809090135330669,2.0425531914893615,1.9998261020780794,1.9128771411181629,1.7391304347826086,1.5653535090007833,1.4223486532136196,1.7777777777777777,2.4545454545454546,2.8181818181818183,2.9088264703208786,1.4545454545454546,1.4223486532136196,1.6,1.7777777777777777,2.399786685627943,2.7555555555555555,2.488888888888889,1.826086956521739,1.4782608695652173,1.565217391304348,1.9555555555555555,2.399786685627943,2.5219584311679286,2.4347826086956523,1.8666666666666667,1.511111111111111,1.4545454545454546,1.3062290799248923,1.4545454545454546,4.181818181818182,3.7333333333333334,3.3636363636363638,3.0833333333333335,2.909090909090909,2.909090909090909,2.844697306427239,2.933333333333333,2.999727297518406,3.3780780513823467,3.592129969793454,1.6666666666666667,2.127659574468085,2.6382978723404253,2.6666666666666665,2.723404255319149,2.6666666666666665,2.8082716364564706,3.1818181818181817,3.3333333333333335,3.0906281247159337,2.727272727272727,2.6363636363636362,2.6666666666666665,2.7555555555555555,2.782608695652174,2.933333333333333,2.9565217391304346,2.7555555555555555,2.6956521739130435,2.5219584311679286,2.6956521739130435,2.8938633075155344,2.869565217391304,2.869565217391304,2.782608695652174,2.6956521741474524,2.5777777780069178,2.521739130654068,2.0869565219206083,1.8259281803170118,6.723404255891364,6.127659574468085,5.617021277073798,5.447272108264535,5.565217391788289,5.565217391304348,5.565217391304348,5.688383254316193,5.688888888888889,5.688888888888889,5.224916319273003,0,0.08888888888098774,0.18180165439505538,0.7111111110479019,1.2444444443338283,2.173724023808906,3.234593122233574,3.999999999652178,5.066666666216301,5.477784540474753,5.688888888383215,5.6,5.511111111111111,4.977777777777778,4.444444444444445,3.4672830725462336,2.4543223343332476,1.6888888888888889,0.9777777777777777,0.818107444777745,1.333451862387765,2.3636363636363638,3.2,4.088888888888889,4.8,5.5995022664652145,5.478260869565218,5.478260869565218,5.1063829787234045,4.76636309473148,4.26012867327421,3.234042553191489,2.5531914893617023,1.7872340425531914,1.5319148936170213,1.446808510638298,1.872340425531915,2.5531914893617023,3.6518563603164838,4.25531914893617,4.750395866322207,5.1063829787234045,5.304347826086956,5.304347826086956,4.869565217391305,4.174276024002078,3.7333333333333334,3.022222222222222,1.9132098443342955,1.2173913043478262,0.6222222222222222,0.34782608695652173,0.0851063829787234,10.893617021276595,10.893617021276595,10.892689983831184,10.666666666666666,10.666666666666666,10.666666666666666,11.636363636363637,11.636363636363637,11.636363636363637,10.666666666666666,0,0,0,0,0,0,0,0,0,0,0.08888098835659071,0.08888888888888889,0.4444444444444444,0.7110479068527221,1.1555555555555554,1.600142234865318,2.311111111111111,3.2,4.181818181818182,4.8177438414689675,5.635851286246687,6.311111111111111,6.5777777777777775,6.783198539003411,6.782608695652174,6.3824355374010855,5.957953868414321,5.565217391304348,4.595744680851064,4.4259085879649245,3.8301132011235106,3.148936170212766,2.75,2.2127659574468086,1.8724997872159295,1.7022725338326632,1.565217391304348,1.2173913043478262,1.2444444444444445,0.9776908719224978,0.8695652173913043,1.4222222222222223,1.7777777777777777,2.2222222222222223,3.022222222222222,3.5451322607035802,4.181438051086274,4.800426704595954,5.217391304347826,5.739130434782608,6.260869565217392,5.913043478260869,5.738631423354474,5.701642413411609,4.9560907747152525,4.595744680851064,3.8333333333333335,3.166402799766692,2.893617021276596,2.2127659574468086,1.872181090970976,1.75,1.500125010417539,1.2727272727272727,1.3062290799248892,1.5453140623579629,1.9090909090909092,2,2.6363636363636362,2.8333333333333335,3.3333333333333335,3.5833333333333335,4.2503541961830065,4.51063829787234,4.9560907747152525,5.565701365336133,6.086956521739131,6.173913043478261,6,5.913043478260869,5.304809113836001,4.977777777777778,4.266287441116354,3.8260869565217392,3.3043478260869565,2.4347826086956523,1.6,1.3043478260869565,1.0434782608695652,0.7659574468085106,0.5957446808510638,0.6808510638297872,1.0212765957446808,1.4782608695652173,1.9130434782608696,2.1333333333333333,2.869565217391304,3.7388053212764,4.174276024002078,4.696060527002339,5.511111111111111,5.478260869565218,5.066666666666666,4.521739130434782,4.000340454506759,3.8297872340425534,3.0638297872340425,2.1741020958344266,1.5998577904186329,0.9998182148700228,0.17777777777777778,0,0,0,0,0,0,0,0,0],"failed":[null,null,null,null,null,null,null,null,null,null,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"inflight":[4,4,4,4,4,4,4,4,4,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,3,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,7,5,2,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,13,10,1,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,31,30,29,25,18,3,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,64,63,60,54,37,12,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,128,122,117,109,104,101,99,97,94,92,91,90,89,88,85,79,72,49,22,0],"ttft":{"p50":[null,null,null,null,null,292.625,291.522,291.522,291.522,291.522,null,null,null,null,null,98.61,98.61,98.61,98.61,98.61,98.61,98.61,98.61,99.253,99.253,99.253,99.253,99.253,99.253,99.253,99.253,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,99.253,99.253,99.253,99.253,99.253,99.253,99.253,99.253,99.253,99.253,99.253,99.253,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,102.059,null,null,null,null,206.77,206.77,206.77,206.77,206.77,122.457,122.457,122.457,122.457,129.867,129.867,129.867,129.867,129.867,124.025,124.025,124.025,124.025,124.025,124.025,124.025,124.025,124.025,124.025,123.991,123.991,123.991,123.991,124.025,124.025,124.025,124.025,124.025,124.962,null,null,null,null,null,241.684,241.684,241.684,241.684,241.684,130.339,130.339,130.339,130.339,130.339,129.052,129.052,129.052,129.052,129.052,null,null,null,null,452.522,449.751,451.954,451.954,451.954,451.954,451.954,451.814,447.849,234.628,234.628,234.628,224.192,224.192,224.192,221.098,221.098,221.098,216.715,130.098,null,null,null,null,null,null,802.852,802.845,801.113,801.113,801.113,801.113,800.82,800.694,800.176,799.746,232.638,232.638,232.638,231.539,230.594,223.062,173.206,170.727,170.727,170.727,170.727,159.359,150.714,null,null,null,null,null,null,null,1718.28,1718.28,1723.116,1723.278,1723.935,1727.244,1727.509,1727.509,1727.509,1727.509,1727.509,1727.221,1723.742,1723.116,1722.414,1721.581,1718.28,854.815,342.309,342.309,341.753,341.753,261.271,249.011,244.196,239.165,222.942,226.875,226.875,222.942,222.942,197.846,176.026,175.217,null,null,null,null,null,null,null,null,null,null,null,null,3411.12,1503.368,1503.368,2872.998,2873.09,2872.956,2872.998,2873.397,2873.2,2873.171,2873.171,2873.171,2873.171,2873.171,2873.171,2873.171,2873.171,2872.998,2872.8,2871.621,2869.054,1504.195,1503.248,1502.887,1497.622,469.923,469.923,469.923,469.923,469.923,469.923,444.823,444.823,427.197,392.655,390.124,380.634,374.207,360.537,354.771,353.564,350.021,349.17,349.17,349.17,349.17,349.17,349.17,348.094,337.275,337.251,312.366,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,5188.328,5188.328,3913.703,3906.615,3906.615,3904.528,3906.615,3906.615,3913.903,3913.956,3914.445,3913.956,3913.903,3914.441,3914.682,3915.183,3915.85,3916.223,3916.223,3916.453,3916.537,3917.104,3917.401,3917.401,3917.511,3917.511,3917.511,3917.511,3917.511,3918.284,3918.356,5137.414,5002.304,5002.304,4877.465,4640.246,4640.246,4640.246,4358.461,4337.118,4214.511,4214.511,4083.426,3984.341,3984.341,4083.426,4083.426,4083.426,4144.194,4144.194,4287.373,4289.541,4324.069,4337.118,4356.563,4533.897,4640.246,4640.246,4665.627,4793.475,4877.465,4877.465,4787.116,4768.056,4665.627,4599.349,4598.358,4533.409,4381.379,4377.671,4358.461,4358.461,4358.461,4358.461,4358.461,4358.461,4358.461,4358.461,4377.671,4381.379,4381.379,4385.661,4533.409,4598.358,4634.981,4640.246,4768.056,4788.006,4793.475,4788.006,4788.006,4788.006,4787.116,4709.867,4671.8,4667.554,4665.627,4640.246,4634.659,4599.349,4599.349,4598.358,4598.358,4598.358,4599.349,4640.246,4653.459,4667.554,4671.8,4576.99],"p95":[null,null,null,null,null,293.408,293.408,293.408,293.408,293.408,null,null,null,null,null,98.61,98.61,98.61,98.61,99.253,99.253,99.253,99.253,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,106.315,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,107.429,null,null,null,null,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,210.479,null,null,null,null,null,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,243.336,null,null,null,null,452.522,452.522,454.629,454.629,454.629,454.629,454.629,454.629,454.629,454.629,454.629,454.629,454.629,454.291,454.291,454.291,454.291,454.291,454.291,454.291,null,null,null,null,null,null,861.614,861.88,861.88,861.88,861.88,861.88,861.88,861.614,861.614,861.614,861.614,861.614,861.614,861.614,861.614,807.262,807.262,807.262,807.262,807.262,807.262,807.262,804.827,null,null,null,null,null,null,null,1718.28,1718.28,1727.221,1734.199,1734.199,1735.365,1735.838,1735.838,1735.838,1735.838,1735.838,1735.838,1735.394,1735.394,1735.394,1735.394,1735.365,1735.365,1735.365,1735.365,1735.365,1735.365,1735.365,1735.365,1735.12,1735.12,1735.12,1735.12,1735.12,1735.12,1735.12,1734.199,1734.199,1733.807,null,null,null,null,null,null,null,null,null,null,null,null,3411.12,3411.12,3411.12,3411.12,3410.966,3411.12,3411.113,3411.113,3410.966,3410.966,3410.966,3410.966,3410.966,3410.966,3410.966,3410.966,3410.966,3410.966,3410.966,3410.966,3410.947,3410.495,3410.495,3410.495,3409.666,3409.666,3409.666,3409.666,3409.666,3409.666,3409.666,3409.666,3409.666,3409.666,3409.435,3409.435,3409.435,3409.404,3409.404,3409.384,3409.384,3409.384,3409.384,3409.384,3409.384,3409.384,3409.384,3409.384,3409.384,3409.379,3409.379,3409.225,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,5188.328,5188.328,5188.328,5189.769,5940.318,5940.318,5191.433,5191.433,5190.756,5190.756,5190.154,5190.756,5190.756,5191.345,5191.345,5191.433,5940.318,5940.318,5940.318,5942.088,6171.774,6171.774,6171.774,6171.774,6174.696,6174.696,6177.612,6177.612,6177.612,6179.368,6179.368,6935.88,8560.43,8560.43,30440.778,30440.778,30610.709,30776.334,30776.334,30776.334,30776.334,30776.334,30776.334,30610.709,30610.709,30610.709,30610.709,30610.709,30610.709,30610.709,30610.709,30610.709,30610.709,30610.709,30447.228,30447.228,30447.228,30447.228,30447.228,30440.778,30440.778,30440.778,30438.97,30438.97,30438.97,30438.15,30438.15,18533.326,18533.326,18533.326,18533.326,18533.326,18533.326,18533.326,18533.326,18533.326,18533.326,18533.326,18955.145,18955.145,18533.326,18533.326,19080.81,19359.474,19359.474,19359.474,19120.262,19593.667,19525.774,19525.774,19359.474,19359.474,19359.474,19356.761,19356.761,19356.761,19356.761,19356.761,19356.761,19120.262,19120.262,19120.262,19120.262,19120.262,19356.761,19525.774,19593.667,19640.077,19651.766,19640.077]},"itl":{"p50":[null,null,null,null,null,13.642,13.645,13.645,13.645,13.645,null,null,null,null,null,12.613,12.613,12.613,12.613,12.613,12.613,12.613,12.613,12.61,12.61,12.61,12.61,12.61,12.61,12.61,12.61,12.609,12.609,12.609,12.609,12.607,12.607,12.607,12.607,12.606,12.606,12.606,12.606,12.606,12.604,12.604,12.604,12.604,12.604,12.604,12.604,12.604,12.604,12.604,12.604,12.604,12.603,12.603,12.603,12.603,12.602,12.602,12.602,12.602,12.602,12.602,12.602,12.602,12.602,12.602,12.602,12.602,12.603,12.603,12.603,12.603,12.603,null,null,null,null,13.013,13.013,13.013,13.013,13.02,13.014,13.014,13.014,13.014,13.008,13.008,13.008,13.008,13.008,13.006,13.006,13.006,13.006,13.006,13.005,13.005,13.005,13.005,13.005,13.003,13.003,13.003,13.003,13.002,13.001,13.001,13.001,13.001,13.001,null,null,null,null,null,13.627,13.627,13.627,13.627,13.627,13.626,13.626,13.626,13.626,13.626,13.625,13.625,13.625,13.625,13.624,null,null,null,null,15.01,15.012,15.014,15.014,15.014,15.014,15.012,15.012,15.012,15.012,15.012,15.013,15.013,15.014,15.015,15.014,15.014,15.014,15.015,15.011,null,null,null,null,null,null,17.089,17.093,17.095,17.097,17.097,17.097,17.098,17.101,17.108,17.111,17.112,17.112,17.112,17.116,17.123,17.131,17.137,17.139,17.139,17.139,17.145,17.147,17.142,null,null,null,null,null,null,null,23.019,23.019,23.091,23.09,23.094,23.094,23.091,23.091,23.091,23.091,23.092,23.095,23.101,23.108,23.112,23.114,23.122,23.122,23.123,23.123,23.124,23.124,23.131,23.134,23.142,23.156,23.166,23.168,23.169,23.17,23.171,23.17,23.157,23.116,null,null,null,null,null,null,null,null,null,null,null,null,36.154,36.194,36.246,36.246,36.25,36.259,36.263,36.271,36.272,36.273,36.273,36.273,36.273,36.273,36.273,36.273,36.273,36.275,36.277,36.28,36.284,36.286,36.29,36.294,36.299,36.3,36.3,36.3,36.3,36.3,36.3,36.3,36.301,36.302,36.305,36.304,36.305,36.307,36.308,36.307,36.306,36.307,36.307,36.307,36.307,36.307,36.307,36.305,36.307,36.302,36.292,36.267,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,61.471,61.471,61.412,61.396,61.397,61.382,61.382,61.38,61.38,61.384,61.383,61.394,61.391,61.401,61.41,61.412,61.424,61.425,61.425,61.436,61.441,61.443,61.448,61.448,61.451,61.451,61.45,61.45,61.45,61.449,61.442,61.425,61.399,61.385,61.355,61.344,61.328,61.305,61.287,61.262,61.241,61.234,61.222,61.212,61.212,61.205,61.205,61.205,61.206,61.206,61.204,61.203,61.203,61.202,61.198,61.188,61.183,61.18,61.169,61.158,61.129,61.121,61.095,61.092,61.082,61.068,61.044,61.037,61.026,61.02,61.017,61.017,61.019,61.019,61.019,61.019,61.019,61.018,61.021,61.021,61.021,61.018,61.013,61.001,61,60.999,60.99,60.988,60.983,60.977,60.981,60.983,60.987,60.993,60.988,60.99,60.989,60.989,60.987,60.986,60.986,60.984,60.981,60.979,60.958,60.93,60.895,60.771,60.572,60.335],"p95":[null,null,null,null,null,14.047,14.033,14.033,14.033,14.033,null,null,null,null,null,12.854,12.854,12.854,12.854,12.833,12.833,12.833,12.833,12.845,12.845,12.845,12.845,12.845,12.833,12.833,12.833,12.845,12.845,12.845,12.845,12.839,12.839,12.839,12.839,12.839,12.839,12.839,12.839,12.839,12.836,12.836,12.836,12.836,12.84,12.84,12.84,12.84,12.839,12.839,12.839,12.839,12.839,12.839,12.839,12.839,12.84,12.84,12.84,12.84,12.84,12.839,12.839,12.839,12.839,12.837,12.837,12.837,12.837,12.837,12.837,12.837,12.837,null,null,null,null,13.283,13.283,13.283,13.283,25.857,13.385,13.385,13.385,13.385,13.315,13.315,13.315,13.315,13.315,13.258,13.258,13.258,13.258,13.258,13.256,13.256,13.256,13.256,13.256,13.243,13.243,13.243,13.243,13.238,13.236,13.236,13.236,13.236,13.236,null,null,null,null,null,13.904,13.904,13.904,13.904,13.92,13.918,13.918,13.918,13.918,13.918,13.931,13.931,13.931,13.931,13.925,null,null,null,null,15.42,15.425,15.339,15.339,15.339,15.339,15.344,15.364,15.388,15.391,15.391,15.392,15.391,15.389,15.382,15.379,15.379,15.379,15.373,15.37,null,null,null,null,null,null,17.575,17.665,17.715,17.722,17.722,17.722,17.736,17.749,17.807,17.839,17.839,17.839,17.839,17.936,17.956,17.953,17.963,17.975,17.975,17.975,18.019,18.024,17.924,null,null,null,null,null,null,null,23.515,23.515,23.602,23.815,23.882,23.967,24.145,24.182,24.182,24.182,27.01,45.408,46.434,46.993,70.054,108.03,108.931,109.041,109.064,109.092,110.901,110.901,111.893,111.971,112.326,112.526,112.836,113.005,113.063,113.078,113.201,112.931,112.526,109.41,null,null,null,null,null,null,null,null,null,null,null,null,37.144,70.855,71.883,53.672,71.787,72.96,112.248,115.504,116.683,117.322,117.322,117.322,117.322,117.322,117.322,117.517,117.517,117.851,117.564,118.077,117.883,116.886,116.886,117.211,117.261,117.345,117.345,117.345,117.345,117.345,117.345,117.419,117.365,117.447,117.599,117.447,118.077,118.298,118.494,118.519,118.507,118.566,118.566,118.566,118.566,118.566,118.566,118.566,118.584,118.621,118.216,117.001,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,63.232,63.232,63.822,63.87,64.832,90.32,119.404,123.596,126.382,132.496,136.636,138.282,142.517,151.98,152.446,152.697,154.404,157.556,157.556,157.851,157.839,157.894,157.897,157.897,157.901,157.901,157.914,157.914,157.914,158.064,158.12,158.262,158.312,158.452,158.768,159.022,160.835,161.867,161.75,161.802,161.95,161.941,161.921,161.9,161.9,161.95,161.95,161.95,161.901,161.901,161.897,161.901,161.956,161.921,161.872,161.872,161.95,161.956,161.901,161.852,161.422,161.472,160.037,160.037,159.361,160.037,160.661,160.642,160.569,159.925,160.084,160.084,160.62,160.62,160.62,160.62,160.62,160.642,160.622,160.62,160.622,160.642,160.569,160.073,159.687,159.391,158.901,158.837,158.824,158.824,159.765,159.882,160.019,160.35,160.084,160.234,160.294,160.285,160.35,160.303,160.303,160.404,160.388,160.336,160.124,160.285,159.95,158.911,158.487,157.228]},"e2e":{"p50":[null,null,null,null,null,5689.027,5689.027,5689.027,5689.027,5689.027,null,null,null,null,null,4913.748,4913.748,4913.748,4913.748,4842.474,4842.474,4842.474,4842.474,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4913.748,4913.748,4913.748,4913.748,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4842.474,4716.142,4716.142,4716.142,4716.142,4716.142,4842.474,4842.474,4842.474,4842.474,4716.142,4716.142,4716.142,4716.142,4716.142,4716.142,4716.142,4716.142,null,null,null,null,5011.748,5011.748,5011.748,5011.748,5011.748,5011.748,5011.748,5011.748,5011.748,5088.953,5088.953,5088.953,5088.953,5088.953,5174.129,5174.129,5174.129,5174.129,5174.129,5174.129,5174.129,5174.129,5174.129,5174.129,5227.66,5227.66,5227.66,5227.66,5227.66,5227.66,5227.66,5227.66,5227.66,5498.163,null,null,null,null,null,6026.476,6026.476,6026.476,6026.476,6026.476,6026.476,6026.476,6026.476,6026.476,6026.476,6020.184,6020.184,6020.184,6020.184,6020.184,null,null,null,null,4509.799,4509.799,5989.356,5989.356,5989.356,5989.356,6529.391,6529.391,6587.934,6587.934,6587.934,6587.934,6560.899,6529.391,6538.265,6560.899,6560.899,6570.569,6570.569,6538.265,null,null,null,null,null,null,6984.374,7410.067,7665.699,7665.699,7665.699,7665.699,7410.084,7410.084,7665.699,7792.328,7792.328,7792.328,7792.328,7792.328,7792.328,7793.147,7794.754,7794.754,7794.754,7794.754,7793.147,7792.328,7689.199,null,null,null,null,null,null,null,7698.563,7698.563,9716.399,10268.826,11106.122,11518.617,11656.97,11656.97,11656.97,11656.97,11656.97,11651.959,11380.573,11203.782,11242.492,11203.782,11380.573,11490.32,11490.32,11490.32,11380.573,11380.573,11203.782,11380.573,11518.617,11361.18,11380.573,11490.32,11490.32,11380.573,11490.32,11361.18,11242.492,11070.166,null,null,null,null,null,null,null,null,null,null,null,null,13390.357,13390.357,15579.216,16221.693,17210.179,17927.126,18253.656,19025.235,19421.984,19421.984,19421.984,19421.984,19421.984,19421.984,19421.984,19421.984,19421.984,19141.229,19022.794,19005.993,18850.755,18554.406,18554.537,18836.136,18882.977,18882.977,18882.977,18882.977,18882.977,18882.977,18882.977,18850.755,18850.755,18637.677,18521.079,18420.222,18420.222,18521.079,18521.364,18554.537,18629.79,18648.083,18648.083,18648.083,18648.083,18648.083,18648.083,18648.083,18648.083,18691.354,18563.284,18277.808,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,23464.423,23464.423,25325.108,25449.87,26326.148,26877.462,27748.616,29022.647,29822.877,30493.216,31324.852,31447.379,31824.487,32430.356,32431.22,32753.785,32971.814,33545.827,33545.827,33662.556,33820.732,34029.478,34029.717,34029.717,34184.294,34184.294,34184.294,34184.294,34184.294,34184.448,34184.294,34184.294,33820.732,33757.234,33662.556,33661.987,33662.556,33778.946,33876.73,34029.478,34029.717,34184.294,34322.426,34473.25,34473.25,34494.794,34494.794,34494.794,34543.326,34543.326,34582.136,34582.139,34582.38,34606.207,34740.899,34754.719,34983.199,34874.428,34874.428,34874.428,34983.199,35058.682,34754.719,34740.899,34740.899,34650.372,34983.199,34978.136,34983.199,35058.682,35060.05,35060.05,35068.404,35068.404,35068.404,35068.404,35068.404,35068.404,35069.188,35130.254,35069.188,35130.254,35177.838,35177.838,35313.958,35313.958,35313.958,35313.958,35297.344,35286.048,35177.838,35177.838,35153.589,35153.589,35177.838,35177.838,35214.628,35286.048,35297.344,35313.958,35322.728,35322.728,35354.758,35354.758,35397.768,35420.517,35420.517,35297.344,35058.682,34650.372],"p95":[null,null,null,null,null,5845.393,6294.187,6294.187,6294.187,6294.187,null,null,null,null,null,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,4913.748,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5124.711,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5149.536,5164.945,5164.945,5164.945,5164.945,5164.945,5164.945,5164.945,5164.945,5164.945,5164.945,5164.945,5164.945,null,null,null,null,5174.129,5174.129,5174.129,5174.129,5174.129,5498.163,5498.163,5498.163,5498.163,5498.163,5498.163,5498.163,5498.163,5498.163,5654.212,5654.212,5654.212,5654.212,5654.212,5654.212,5654.212,5654.212,5654.212,5654.212,6099.651,6099.651,6099.651,6099.651,6099.651,6099.651,6099.651,6099.651,6099.651,6155.383,null,null,null,null,null,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,6607.114,null,null,null,null,4509.799,5810.009,6917.168,6917.168,6917.168,6917.168,6917.168,6917.168,7361.78,7530.801,7530.801,7530.801,7530.801,7361.78,7361.78,7437.58,7437.58,7437.58,7437.58,7437.58,null,null,null,null,null,null,7130.855,7936.128,9113.516,9380.309,9380.309,9380.309,9380.309,9113.516,9113.516,9113.516,9113.516,9113.516,9113.516,9113.516,9113.516,8911.066,8911.066,8911.066,8911.066,8911.066,8911.066,8911.066,8910.134,null,null,null,null,null,null,null,7698.563,7698.563,10268.826,11380.573,12369.791,13108.531,14037.006,14174.425,14174.425,14174.425,14174.425,14174.425,14037.006,14037.006,14037.006,14037.006,14037.006,14037.006,14037.006,14037.006,14037.006,14037.006,14037.006,14037.006,13897.737,13897.737,13897.737,13897.737,13897.737,13897.737,13897.737,13759.959,13759.959,13694.119,null,null,null,null,null,null,null,null,null,null,null,null,13390.357,14381.802,16259.601,17402.097,18554.406,19935.36,20595.488,21900.828,22663.426,22698.585,22698.585,22698.585,22698.585,22698.585,22698.585,22698.585,22698.585,22698.585,22698.585,22698.585,22663.426,22346.442,22346.442,22663.426,22346.442,22346.442,22346.442,22346.442,22346.442,22346.442,22346.442,22346.442,22346.442,22346.442,22310.179,22310.179,22310.179,22182.664,22310.179,22182.664,22182.664,22182.664,22182.664,22182.664,22182.664,22182.664,22182.664,22182.664,22182.664,22090.172,22090.172,22061.17,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,23464.423,23464.423,25450.09,26621.966,27748.616,29022.647,30091.423,31447.211,32430.553,33661.987,34581.878,35700.326,36682.371,37306.015,38310.569,38960.214,39673.196,41823.61,41823.61,43009.776,44867.219,45052.555,45898.688,45898.688,45899.389,45899.389,46744.78,46744.78,46744.78,48161.118,48161.118,48522.866,51038.368,51038.368,53436.789,55630.415,56288.679,59117.901,59117.901,59117.901,59117.901,59117.901,59117.901,58881.903,58881.903,58881.903,58881.903,58881.903,58881.903,58881.903,58881.903,58881.903,58881.903,58881.903,58881.702,58881.702,58881.702,58881.702,58881.702,56288.679,56288.679,56288.679,55630.415,55630.415,55630.415,54142.861,54142.861,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,53436.789,52385.116,52385.116,52385.116,52385.116,52385.116,52385.116,52370.753,52686.118,52686.118,52686.118,52661.978,52661.978,52661.978,52385.116,52385.116,52385.116,52385.116,52385.116,52385.116,52370.753,52370.753,52370.753,52370.753,52370.753,52370.753,52370.753,51227.763,51227.01,51038.368,50162.474]},"goodput":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]},"req":{"t":[0,2.75,5.5,8.25,11,13.75,16.5,19.25,22,24.75,27.5,30.25,33,35.75,38.5,41.25,44,46.75,49.5,52.25,55,57.75,60.5,63.25,66,68.75,71.5,74.25,77,79.75,82.5,85.25,88,90.75,93.5,96.25,99,101.75,104.5,107.25,110,112.75,115.5,118.25,121,123.75,126.5,129.25,132,134.75,137.5,140.25,143,145.75,148.5,151.25,154,156.75,159.5,162.25,165,167.75,170.5,173.25,176,178.75,181.5,184.25,187,189.75,192.5,195.25,198,200.75,203.5,206.25,209,211.75,214.5,217.25,220,222.75,225.5,228.25,231,233.75,236.5,239.25,242,244.75,247.5,250.25,253,255.75,258.5,261.25,264,266.75,269.5,272.25,275,277.75,280.5,283.25,286,288.75,291.5,294.25,297,299.75,302.5,305.25,308,310.75,313.5,316.25,319,321.75,324.5,327.25,330,332.75,335.5,338.25,341,343.75,346.5,349.25,352,354.75,357.5,360.25,363,365.75,368.5,371.25,374,376.75,379.5,382.25,385,387.75,390.5,393.25,396,398.75,401.5,404.25,407,409.75,412.5,415.25,418,420.75,423.5,426.25,429,431.75,434.5,437.25,440,442.75,445.5,448.25,451,453.75,456.5,459.25,462,464.75,467.5,470.25,473,475.75,478.5,481.25,484],"ftP50":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,104.9195,104.9195,103.524,103.524,104.89750000000001,103.524,103.524,103.5,103.5,104.89750000000001,null,null,null,103.5,103.524,103.524,106.85,106.85,115.825,115.825,120.4435,122.457,122.906,123.1455,122.6815,125.775,124.025,null,null,128.6875,128.6875,128.6875,128.6875,186.48399999999998,186.48399999999998,130.841,218.9065,135.361,218.9065,135.361,135.361,127.18700000000001,129.1865,800.544,800.544,800.176,799.746,228.02949999999998,232.0885,134.543,133.7215,132.562,134.025,132.096,133.0605,1723.583,1727.509,1727.5884999999998,1727.3764999999999,1722.1225,141.911,141.911,143.143,145.213,155.118,152.0885,152.97199999999998,145.057,148.529,148.1165,159.115,148.529,2873.1305,2873.1854999999996,2873.1854999999996,2873.1854999999996,202.293,239.8435,284.803,287.184,284.8185,289.13800000000003,286.132,281.906,265.362,261.5615,270.65549999999996,274.419,280.997,277.649,249.7975,237.313,265.555,258.381,261.1035,260.587,254.651,291.466,5185.4385,5185.4385,5185.4385,5185.4385,285.483,285.483,285.483,285.483,285.483,343.891,null,4877.465,4306.805,3898.292,3917.443,3874.36,5593.9310000000005,7041.112,7090.6865,6936.481,5665.644,4939.8845,5063.7564999999995,4533.409,4268.706,4241.793,4224.892,4222.8,7375.843499999999,4301.4155,4342.928,4342.928,12286.717499999999,7158.663,5168.726500000001,4812.5244999999995,4136.008,4036.3940000000002,4021.0845,3798.3450000000003,6190.253,4568.592,5471.655000000001,4858.317,5883.454,5224.7915,4235.566,4124.539,3981.1105,3827.379,4226.267,2870.9795,2870.9795,2870.9795,2870.9795],"ftP95":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,292.66415,292.66415,292.625,292.625,292.56985,292.5147,292.5147,292.45955,292.45955,292.34925,null,null,null,206.95545,206.77,206.77,203.01679999999996,203.01679999999996,199.26359999999988,199.26359999999988,196.67004999999986,200.0366999999999,193.3033999999998,196.67004999999986,291.57714999999996,243.043,242.6353,null,null,243.05765,243.05765,242.97505,242.97505,454.24225,454.24225,454.24225,454.27475,454.096,454.20975,454.161,454.161,253.93064999999993,453.98225,850.7435999999999,850.7435999999999,845.3084,834.438,815.4147999999999,820.8499999999999,232.0885,232.03355,232.38389999999998,230.0745,228.91979999999998,229.49714999999998,1735.39255,1735.5716,1735.5937999999999,1735.5493999999999,1735.37805,339.34125,339.34125,338.46425,256.83265,264.631,264.5532,264.5532,264.631,306.22,305.2578,308.14439999999996,304.2956,3410.96125,3410.96315,3410.96315,3410.96315,3406.13795,3409.399,414.5443999999999,441.56739999999996,438.6498999999999,441.00714999999997,443.1031,436.62879999999996,429.89180000000005,407.85414999999995,400.97015,400.856,401.2365,379.11760000000004,400.0354,397.8952,397.695,397.66639999999995,397.673,364.635,397.58489999999995,3409.0407999999998,31156.22875,31156.22875,31156.22875,31156.22875,5938.20085,5938.20085,5938.20085,5938.20085,5938.20085,5940.7615000000005,null,7286.825699999999,6893.1534,6189.8268499999995,7087.0335000000005,7094.3395,18085.58685,18190.276,18171.255250000002,18114.43345,17145.684400000006,16757.64,16058.17575,6756.135300000001,5435.814249999999,5056.466399999999,19500.829,19552.931200000003,19605.269500000002,19563.11515,19500.829,19384.418999999998,19488.28015,12301.5324,8547.48215,7230.880799999999,5953.4818,16480.973749999997,19889.431099999998,19981.000699999997,20008.9532,19819.438,19743.17225,19789.9355,10498.3202,8803.449649999995,6357.5998,5499.9448999999995,4560.28425,4226.6438,8512.430199999997,16523.641849999996,16523.641849999996,16523.641849999996,16523.641849999996],"totP50":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,5088.6935,5088.6935,5119.394,5119.394,5088.6935,5057.993,5057.993,5088.6935,5088.6935,5088.6935,null,null,null,4997.0275,5004.728,5004.728,5071.849,5071.849,5112.883,5112.883,5118.103499999999,5123.324,5146.711,5142.4925,5143.645,5523.386,5221.936,null,null,5814.719,5814.719,6009.739,6009.739,6019.135,6019.135,6035.8695,6446.0075,6053.507,6546.794,6535.131,6558.457,6530.708500000001,6321.588,7123.722,7123.722,7123.722,7785.043,7594.0765,7788.5455,7903.895,7969.226000000001,8034.557,7457.45,7457.45,7384.1375,11307.467499999999,11642.076,11655.707999999999,11655.707999999999,11555.032,10948.096,10948.096,11029.885999999999,11505.9115,11528.348,11441.071,11343.647,10904.009,9615.409,9613.353,9471.772,9611.297,19381.4245,19511.324500000002,19511.324500000002,19511.324500000002,9337.712,12337.906500000001,19003.183,18833.592,18307.797,17982.9055,17716.664,18197.907,18417.687,18571.95,18363.089,18518.036,18396.911,18147.615,18666.631,18560.301,17249.644500000002,16317.179,15679.443500000001,14969.645,16057.966,17716.464500000002,35049.625,35049.625,35049.625,35049.625,15636.8455,15636.8455,15636.8455,15636.8455,15636.8455,17611.679,null,33752.963,33528.682,33764.499,34600.457,35175.219,36967.037,44872.43,44767.91,43813.3165,37869.676,35503.8625,37157.643,35150.267,34375.9355,33997.449,35050.311,35554.054,41692.143,36453.528,37406.130000000005,36864.84,41488.528,36924.828,34490.0495,34180.694,34145.432,34790.2525,36144.513999999996,39214.538,41049.035,35417.846,36819.194,35123.020000000004,28997.21,26893.9165,24988.593,24218.702,23744.6095,23197.447,24625.302,21520.9195,21520.9195,21520.9195,21520.9195],"totP95":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,6058.02575,6058.02575,6045.869,6045.869,6040.4594,6035.0498,6035.0498,6029.6402,6029.6402,6018.821,null,null,null,5235.49725,5649.806,5649.806,5643.485,5643.485,5651.0588,5651.0588,5650.9892,5651.0588,6078.832799999999,6083.628599999999,6100.7047999999995,6356.089,6294.7999,null,null,6368.39355,6368.39355,6346.00255,6346.00255,6870.8233,6870.8233,6910.549349999999,7336.4106,7091.887199999999,7415.93325,7404.4746,7404.4746,7423.5723499999995,7362.4595500000005,9042.0826,9042.0826,9009.8244,9006.8945,8937.10135,8957.04225,8851.1865,8845.711150000001,8695.1027,8682.4575,8679.7358,8681.09665,14015.094399999998,14081.5016,14088.956549999999,14074.046649999998,14088.956549999999,13476.65525,13476.65525,13374.838249999999,12796.13185,12792.1175,12788.10315,12771.8567,12591.8035,11302.393,11301.5752,11204.4866,11300.7574,22665.38625,22668.26895,22668.26895,22668.26895,21135.720499999996,22040.708749999998,22158.847400000002,21540.908799999997,21158.3819,21074.8481,20737.9781,21140.481799999998,21485.189000000002,21424.85025,20815.255599999997,20723.62,20433.8175,20546.464300000003,20709.32605,19954.125,19442.8815,19328.9454,18646.39575,17303.901,19306.3494,21904.279599999998,62534.94005,62534.94005,62534.94005,62534.94005,41743.073300000004,41743.073300000004,41743.073300000004,41743.073300000004,41743.073300000004,44059.717749999996,null,38908.3431,39248.31215,37144.8028,43713.1783,45827.1253,48749.26065,51456.697199999995,51283.5108,51224.5843,49901.837600000006,48245.03939999999,44242.136549999996,40985.4395,40478.450749999996,39691.52419999999,52615.3746,52668.7662,52851.90425,52672.3914,52615.3746,52411.3274,49251.921949999996,42006.3834,41477.993,40289.86725,38113.0368,43645.45375,45448.967899999996,45666.5503,45902.554,44402.051599999984,48313.60275,43667.2555,34915.1602,33369.1232,30183.0076,28885.3445,26290.84475,25425.566199999997,33198.9274,45807.20065,45807.20065,45807.20065,45807.20065],"n":[4,4,5,8,8,9,9,10,11,11,12,12,13,13,14,15,15,16,16,17,17,18,19,19,20,20,21,21,22,23,23,24,24,26,16,19,15,20,21,21,22,22,23,23,24,23,25,24,40,21,27,18,18,20,20,22,22,24,24,24,22,33,26,29,29,24,40,25,25,27,31,38,36,31,32,27,31,33,32,42,33,32,34,52,32,32,36,30,31,32,32,31,31,32,29,33,66,64,64,64,344,166,25,53,64,58,39,67,77,38,58,61,51,39,72,33,46,59,56,41,62,274,128,128,128,128,664,664,664,664,664,546,13,27,48,70,75,67,52,37,40,48,77,118,28,39,56,69,64,53,36,50,64,78,30,29,38,52,63,66,60,44,35,93,136,106,23,40,53,59,46,35,69,1048,1048,1048,1048],"win":[82500,82500,66000,41250,82500,66000,82500,165000,110000,165000,110000,165000,165000,165000,165000,110000,165000,110000,165000,165000,165000,165000,110000,165000,110000,165000,165000,165000,165000,110000,165000,110000,165000,110000,66000,82500,55000,82500,82500,82500,82500,82500,82500,82500,82500,82500,82500,82500,165000,55000,82500,41250,41250,41250,41250,41250,41250,27500,27500,27500,20625,36666,20625,25384,25384,22000,41250,14347,17368,20625,11000,20625,16500,11000,19411,14999,12222,19411,20625,11000,11000,11000,11000,16500,11000,11000,11000,11000,11000,11000,11000,11785,11000,11000,12692,18333,11000,11000,11000,11000,600000,55000,13200,11000,11000,11000,11000,23571,25384,11000,11000,11000,11000,12222,23571,14347,11000,11000,11000,11000,18333,82500,11000,11000,11000,11000,600000,600000,600000,600000,600000,165000,25384,12222,11000,11000,11000,11000,11000,11000,13750,17368,23571,36666,14999,11000,11000,11000,11000,11000,11000,15714,19411,23571,17368,11379,11000,11000,11000,11000,11000,11000,12222,25384,47142,33000,14347,11000,11000,11000,11000,11785,29999,600000,600000,600000,600000],"stream":true,"sampled":false},"pareto":{"series":[{"label":"this run","gpus":1,"unit":"tokens","points":[{"stage":"c=1","c":1,"n":16,"user":211.7,"gpu":214.7,"ttft50":101,"ttft99":107.4,"tpot50":4.5,"tpot99":4.95,"in50":1036,"out50":1024,"rate":0.20962987225679658,"inflight":1},{"stage":"c=2","c":2,"n":16,"user":185.4,"gpu":371.8,"ttft50":125,"ttft99":210.5,"tpot50":5.25,"tpot99":5.89,"in50":1036,"out50":1024,"rate":0.3630752473450123,"inflight":2},{"stage":"c=4","c":4,"n":16,"user":170.1,"gpu":694.1,"ttft50":128.9,"ttft99":243.3,"tpot50":5.65,"tpot99":6.22,"in50":1036,"out50":1024,"rate":0.6778512116590408,"inflight":4},{"stage":"c=8","c":8,"n":32,"user":156.7,"gpu":1201.3,"ttft50":130.1,"ttft99":454.6,"tpot50":6.11,"tpot99":7.24,"in50":1036,"out50":1024,"rate":1.1731065327370043,"inflight":8},{"stage":"c=16","c":16,"n":64,"user":133.3,"gpu":2009.2,"ttft50":150.4,"ttft99":861.9,"tpot50":7.03,"tpot99":8.56,"in50":1036,"out50":1024,"rate":1.9621068121895884,"inflight":16},{"stage":"c=32","c":32,"n":128,"user":93.5,"gpu":2856.9,"ttft50":174.2,"ttft99":1735.8,"tpot50":10.29,"tpot99":13.21,"in50":1036,"out50":1024,"rate":2.789886660854403,"inflight":32},{"stage":"c=64","c":64,"n":256,"user":56.4,"gpu":3565.8,"ttft50":303.8,"ttft99":3411.1,"tpot50":16.72,"tpot99":21.51,"in50":1036,"out50":1024,"rate":3.4821877932995093,"inflight":64},{"stage":"c=128","c":128,"n":512,"user":29.5,"gpu":3499.2,"ttft50":4577,"ttft99":31400.5,"tpot50":28.48,"tpot99":40.5,"in50":1036,"out50":1024,"rate":3.417228974364108,"inflight":128}]}],"tiers":[{"name":"conversational","first_token_ms":2000,"tpot_ms":100},{"name":"interactive","first_token_ms":500,"tpot_ms":30}]}}</script>
+<script>"use strict";
+// Draws the report's charts as inline SVG from the JSON in #data. No library, no network.
+(function () {
+	const node = document.getElementById("data");
+	if (!node) return;
+	const D = JSON.parse(node.textContent);
+	const NS = "http://www.w3.org/2000/svg";
+	const num = (v, d = 0) => (v == null || Number.isNaN(v) ? "-" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
+	const pct = (v, d = 1) => (v == null ? "-" : num(v, d) + "%");
+	const elapsed = (s) => {
+		s = Math.max(0, Math.round(s));
+		const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+		return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
+	};
+	function el(tag, attrs, parent, text) {
+		const e = document.createElementNS(NS, tag);
+		for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+		if (text != null) e.textContent = text;
+		if (parent) parent.appendChild(e);
+		return e;
+	}
+	function h(tag, attrs, parent, text) {
+		const e = document.createElement(tag);
+		for (const k in attrs || {}) k === "class" ? (e.className = attrs[k]) : e.setAttribute(k, attrs[k]);
+		if (text != null) e.textContent = text;
+		if (parent) parent.appendChild(e);
+		return e;
+	}
+	function niceStep(range, n) {
+		const raw = range / Math.max(1, n);
+		const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+		const e = raw / p;
+		return (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * p;
+	}
+	function yTicks(max, n = 4) {
+		if (!(max > 0)) max = 1;
+		const s = niceStep(max, n);
+		const top = Math.ceil(max / s) * s;
+		const out = [];
+		for (let v = 0; v <= top + s / 2; v += s) out.push(+v.toFixed(6));
+		return out;
+	}
+	function nearest(arr, t) {
+		let lo = 0, hi = arr.length - 1;
+		if (hi < 0) return -1;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			arr[mid][0] < t ? (lo = mid + 1) : (hi = mid);
+		}
+		if (lo > 0 && Math.abs(arr[lo - 1][0] - t) < Math.abs(arr[lo][0] - t)) lo--;
+		return lo;
+	}
+	function watch(holder, draw) {
+		const run = () => {
+			const w = Math.round(holder.clientWidth);
+			if (w && w !== holder._w) { holder._w = w; draw(); }
+		};
+		new ResizeObserver(run).observe(holder);
+		run();
+	}
+	let clipN = 0;
+
+	/* tooltip: the hovered chart's follows the pointer, the others sit beside their crosshair */
+	const tip = h("div", { id: "tip", role: "status", "aria-live": "polite" }, document.body);
+	function fillTip(box, head, rows) {
+		box.replaceChildren();
+		h("div", { class: "h" }, box, head);
+		for (const r of rows) {
+			const row = h("div", { class: "r" }, box);
+			const k = h("i", r.dash ? { class: "dash" } : r.box ? { class: "box" } : {}, row);
+			if (r.box) k.style.background = r.color || "transparent";
+			else k.style.borderTopColor = r.color || "transparent";
+			h("b", {}, row, r.value);
+			h("span", {}, row, r.name);
+		}
+	}
+	function showTip(x, y, head, rows) {
+		fillTip(tip, head, rows);
+		tip.style.display = "block";
+		const w = tip.offsetWidth, hh = tip.offsetHeight;
+		let left = x + 14, top = y + 14;
+		if (left + w > innerWidth - 8) left = x - w - 14;
+		if (top + hh > innerHeight - 8) top = y - hh - 14;
+		tip.style.left = Math.max(8, left) + "px";
+		tip.style.top = Math.max(8, top) + "px";
+	}
+	const hideTip = () => (tip.style.display = "none");
+
+	/* the shared time axis */
+	const S = D.stages || [];
+	const TS = D.ts;
+	let T0 = Infinity, T1 = -Infinity;
+	for (const s of S) if (s.start != null) { T0 = Math.min(T0, s.start); T1 = Math.max(T1, s.end); }
+	if (TS && TS.t.length) { T0 = Math.min(T0, TS.t[0]); T1 = Math.max(T1, TS.t[TS.t.length - 1]); }
+	if (D.req && D.req.t.length) { T0 = Math.min(T0, D.req.t[0]); T1 = Math.max(T1, D.req.t[D.req.t.length - 1]); }
+	// Without a time range (a log with only the report line) the time charts are left out, the rest is drawn.
+	const hasTime = isFinite(T0) && T1 > T0;
+	const stageAt = (t) => { let n = ""; for (const s of S) if (s.start != null && t >= s.start - 0.5) n = s.name || ""; return n; };
+	const charts = [];
+
+	function stageBands(svg, x, M, ih) {
+		S.forEach((s, i) => {
+			if (s.start == null) return;
+			const x0 = x(s.start), x1 = x(s.end);
+			el("rect", { x: x0, y: M.t, width: Math.max(0, x1 - x0), height: ih, fill: s.warmup ? "var(--bandw)" : i % 2 ? "var(--band)" : "transparent" }, svg);
+			if (i > 0) el("line", { x1: x0, x2: x0, y1: M.t, y2: M.t + ih, stroke: "var(--grid)" }, svg);
+			const label = s.name || `S${i + 1}`;
+			if (x1 - x0 > label.length * 6.2 + 6) el("text", { x: (x0 + x1) / 2, y: M.t - 6, "text-anchor": "middle", class: "band-l" }, svg, label);
+		});
+	}
+	function timeAxis(svg, x, M, iw, ih) {
+		const span = T1 - T0;
+		const step = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200].find((m) => span / m <= Math.max(3, iw / 75)) || 7200;
+		for (let t = Math.ceil(T0 / step) * step; t <= T1; t += step) {
+			el("line", { x1: x(t), x2: x(t), y1: M.t + ih, y2: M.t + ih + 4, stroke: "var(--axis)" }, svg);
+			el("text", { x: x(t), y: M.t + ih + 17, "text-anchor": "middle" }, svg, elapsed(t));
+		}
+	}
+	function legendItem(lg, name, color, kind) {
+		const sp = h("span", {}, lg);
+		const i = h("i", kind ? { class: kind } : {}, sp);
+		if (kind === "box") i.style.background = `var(${color})`;
+		else i.style.borderTopColor = `var(${color})`;
+		sp.append(name);
+	}
+	function endLabels(svg, items, top, bottom, xPos) {
+		items.sort((a, b) => a.y - b.y);
+		for (let i = 1; i < items.length; i++) items[i].y = Math.max(items[i].y, items[i - 1].y + 13);
+		const over = items.length ? items[items.length - 1].y - bottom : 0;
+		if (over > 0) for (const it of items) it.y = Math.max(top, it.y - over);
+		for (const it of items) el("text", { x: xPos, y: it.y + 4, class: "lab" }, svg, it.text);
+	}
+
+	function timeChart(parent, cfg) {
+		const card = h("div", { class: "chart" }, parent);
+		h("h3", {}, card, cfg.title);
+		if (cfg.sub) h("div", { class: "sub" }, card, cfg.sub);
+		const lg = h("div", { class: "legend" }, card);
+		for (const s of cfg.series) legendItem(lg, s.name, s.color, s.band ? "box" : s.dash ? "dash" : null);
+		for (const r of cfg.refs || []) legendItem(lg, r.label, "--ref", "dash");
+		const holder = h("div", { class: "holder" }, card);
+		const H = cfg.height || 220, M = { l: 56, r: cfg.labels ? 92 : 14, t: 20, b: 24 };
+		const c = { cross() {} };
+		const fmt = cfg.fmt || ((v) => num(v, v < 10 && !Number.isInteger(v) ? 1 : 0));
+		const top = (s, p) => (s.band ? p[2] : p[1]);
+		function draw() {
+			holder.replaceChildren();
+			const W = Math.max(280, holder.clientWidth);
+			const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, tabindex: 0, role: "img", "aria-label": cfg.title }, holder);
+			const iw = W - M.l - M.r, ih = H - M.t - M.b;
+			let max = cfg.yMax || 0;
+			for (const s of cfg.series) for (const p of s.data) { const v = top(s, p); if (v != null && v > max) max = v; }
+			for (const r of cfg.refs || []) max = Math.max(max, r.y * 1.12);
+			const ticks = cfg.yMax && max <= cfg.yMax ? yTicks(cfg.yMax) : yTicks(max * 1.04);
+			const ymax = ticks[ticks.length - 1];
+			const x = (t) => M.l + ((t - T0) / (T1 - T0 || 1)) * iw;
+			const y = (v) => M.t + ih - (v / ymax) * ih;
+			stageBands(svg, x, M, ih);
+			for (const v of ticks) {
+				el("line", { x1: M.l, x2: M.l + iw, y1: y(v), y2: y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)" }, svg);
+				el("text", { x: M.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg, fmt(v) + (cfg.unit && cfg.unit.length <= 3 ? cfg.unit : ""));
+			}
+			timeAxis(svg, x, M, iw, ih);
+			const cid = "clip" + ++clipN;
+			el("rect", { x: M.l, y: M.t - 6, width: iw, height: ih + 12 }, el("clipPath", { id: cid }, el("defs", {}, svg)));
+			const g = el("g", { "clip-path": `url(#${cid})` }, svg);
+			const labels = [];
+			for (const s of cfg.series) {
+				if (s.band) {
+					let d = "", run = [];
+					const flush = () => {
+						if (run.length > 1) d += "M" + run.map((p) => `${x(p[0]).toFixed(1)},${y(p[2]).toFixed(1)}`).join("L") + "L" + run.slice().reverse().map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("L") + "Z";
+						run = [];
+					};
+					for (const p of s.data) (p[1] == null || p[2] == null ? flush() : run.push(p));
+					flush();
+					el("path", { d, fill: `var(${s.color})`, class: "fill" }, g);
+					continue;
+				}
+				let d = "", on = false, prev = null, lastP = null;
+				for (const p of s.data) {
+					if (p[1] == null) { on = false; continue; }
+					const px = x(p[0]).toFixed(1), py = y(p[1]).toFixed(1);
+					if (s.step && on) d += `L${px},${prev}`;
+					d += (on ? "L" : "M") + px + "," + py;
+					on = true; prev = py; lastP = p;
+				}
+				if (s.area && d) {
+					const pts = s.data.filter((p) => p[1] != null);
+					el("path", { d: d + `L${x(pts[pts.length - 1][0]).toFixed(1)},${y(0)}L${x(pts[0][0]).toFixed(1)},${y(0)}Z`, fill: `var(${s.color})`, class: "area" }, g);
+				}
+				el("path", { d, fill: "none", stroke: `var(${s.color})`, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": s.dash ? "5 4" : "none" }, g);
+				if (cfg.labels && lastP) labels.push({ y: y(lastP[1]), text: s.short || s.name });
+			}
+			if (labels.length) endLabels(svg, labels, M.t, M.t + ih, M.l + iw + 8);
+			for (const r of cfg.refs || []) {
+				el("line", { x1: M.l, x2: M.l + iw, y1: y(r.y), y2: y(r.y), stroke: "var(--ref)", "stroke-dasharray": "4 4", "stroke-width": 1.25 }, svg);
+				el("text", { x: M.l + 6, y: y(r.y) - 5, class: "halo" }, svg, r.label);
+			}
+			const hair = el("line", { y1: M.t, y2: M.t + ih, stroke: "var(--ink2)", "stroke-width": 1, opacity: 0 }, svg);
+			const dots = cfg.series.map((s) => (s.band ? null : el("circle", { r: 4, fill: `var(${s.color})`, stroke: "var(--card)", "stroke-width": 2, opacity: 0 }, svg)));
+			const hit = el("rect", { x: M.l, y: 0, width: iw, height: H, fill: "transparent", style: "cursor:crosshair" }, svg);
+			const ptip = h("div", { class: "ptip", "aria-hidden": "true" }, holder);
+			const snapT = (t) => {
+				const ref = cfg.series.find((s) => s.data.length && !s.band && !s.flat) || cfg.series.find((s) => s.data.length);
+				if (!ref) return t;
+				const i = nearest(ref.data, t);
+				return i < 0 ? t : ref.data[i][0];
+			};
+			c.cross = (t, active, ev) => {
+				if (t == null) { hair.setAttribute("opacity", 0); dots.forEach((d) => d && d.setAttribute("opacity", 0)); ptip.style.display = "none"; return; }
+				hair.setAttribute("x1", x(t)); hair.setAttribute("x2", x(t)); hair.setAttribute("opacity", 0.55);
+				const rows = [];
+				cfg.series.forEach((s, k) => {
+					const i = nearest(s.data, t);
+					const p = i < 0 ? null : s.data[i];
+					const ok = p && p[1] != null && Math.abs(p[0] - t) <= (s.tol || cfg.tol || 30);
+					if (s.band) { rows.push({ color: `var(${s.color})`, box: true, value: ok && p[2] != null ? `${fmt(p[1])} - ${fmt(p[2])}${cfg.unit || ""}` : "-", name: s.name }); return; }
+					if (ok) { dots[k].setAttribute("cx", x(p[0])); dots[k].setAttribute("cy", y(p[1])); dots[k].setAttribute("opacity", 1); }
+					else dots[k].setAttribute("opacity", 0);
+					rows.push({ color: `var(${s.color})`, dash: s.dash, value: ok ? fmt(p[1]) + (cfg.unit || "") : "-", name: s.name });
+				});
+				if (cfg.extra) for (const r of cfg.extra(t)) rows.push(r);
+				const head = `${elapsed(t)}${stageAt(t) ? " · " + stageAt(t) : ""}`;
+				if (active) { ptip.style.display = "none"; if (ev) showTip(ev.clientX, ev.clientY, head, rows); return; }
+				fillTip(ptip, head, rows);
+				ptip.style.display = "block";
+				const sc = holder.clientWidth / W, px = x(t) * sc, w = ptip.offsetWidth;
+				ptip.style.left = (px + 12 + w > holder.clientWidth ? Math.max(0, px - 12 - w) : px + 12) + "px";
+			};
+			let last = null;
+			hit.addEventListener("pointermove", (ev) => {
+				const r = svg.getBoundingClientRect();
+				const px = ((ev.clientX - r.left) / r.width) * W;
+				const t = snapT(T0 + ((px - M.l) / iw) * (T1 - T0));
+				last = t;
+				for (const o of charts) o.cross(t, o === c, o === c ? ev : null);
+			});
+			hit.addEventListener("pointerleave", () => { hideTip(); for (const o of charts) o.cross(null); });
+			svg.addEventListener("keydown", (ev) => {
+				if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+				ev.preventDefault();
+				const t = snapT((last ?? (T0 + T1) / 2) + (ev.key === "ArrowRight" ? 1 : -1) * Math.max(1, (T1 - T0) / 120));
+				last = t;
+				const r = svg.getBoundingClientRect();
+				for (const o of charts) o.cross(t, o === c, o === c ? { clientX: r.left + (x(t) / W) * r.width, clientY: r.top + 30 } : null);
+			});
+			svg.addEventListener("blur", () => { hideTip(); for (const o of charts) o.cross(null); });
+		}
+		charts.push(c);
+		watch(holder, draw);
+		return c;
+	}
+
+	/* milliseconds shown in seconds once they reach two seconds */
+	function msScale(slo, ...arrays) {
+		let m = slo || 0;
+		for (const a of arrays) for (const v of a || []) if (v != null && v > m) m = v;
+		const small = (v) => num(v, Number.isInteger(v) ? 0 : v < 1 ? 2 : v < 10 ? 1 : 0);
+		return m >= 2000 ? { k: 1000, unit: " s", fmt: small } : { k: 1, unit: " ms", fmt: small };
+	}
+	const zip = (t, a, k = 1) => t.map((x, i) => [x, a[i] == null ? null : a[i] / k]);
+	const zip2 = (t, a, b, k = 1) => t.map((x, i) => [x, a[i] == null ? null : a[i] / k, b[i] == null ? null : b[i] / k]);
+	function latency(parent, title, sub, t, p50, p95, slo, extra, tol) {
+		const sc = msScale(slo, p50, p95);
+		timeChart(parent, {
+			title, sub, tol,
+			series: [{ name: "p50 - p95", color: "--s1", band: true, data: zip2(t, p50, p95, sc.k) }, { name: "p50", color: "--s1", data: zip(t, p50, sc.k) }],
+			refs: slo ? [{ y: slo / sc.k, label: `SLO ${sc.fmt(slo / sc.k)}${sc.unit}` }] : [],
+			fmt: sc.fmt, unit: sc.unit, extra,
+		});
+	}
+
+	/* load */
+	const L = hasTime ? document.getElementById("load") : null;
+	const per = "/" + (D.rateUnit || "s");
+	if (TS && L) {
+		const t = TS.t;
+		const flow = [
+			{ name: "Planned", color: "--ref", data: zip(t, TS.target), dash: true, width: 1.5, flat: true, step: true },
+			{ name: "Started", color: "--s1", data: zip(t, TS.achieved) },
+		];
+		if (TS.failed.some((v) => v)) flow.push({ name: "Failed", color: "--crit", data: zip(t, TS.failed) });
+		timeChart(L, { title: `Arrival rate (iterations${per})`, sub: `Iterations started against each stage's planned rate, and failed requests; ${num(D.window)} s sliding window`, series: flow, unit: per, labels: true });
+		timeChart(L, { title: "In flight", sub: "Requests sent and not yet ended", series: [{ name: "In flight", color: "--s1", data: zip(t, TS.inflight), step: true, area: true }] });
+	}
+
+	/* latency */
+	const LT = hasTime ? document.getElementById("latency") : null;
+	const R = D.req;
+	if (LT && R && R.t.length) {
+		const extra = (t) => { const i = nearest(R.t.map((x) => [x]), t); return i < 0 ? [] : [{ color: null, value: num(R.n[i]), name: `answers started in the last ${num(R.win[i] / 60000, 1)} min` }]; };
+		const sub = `By start time; window max(${num(D.window)} s, 30 requests), shaded from p50 to p95; points under 20 answers are not drawn` + (R.sampled ? "; from a uniform sample of the requests" : "");
+		if (R.stream) latency(LT, "Time to first token", sub, R.t, R.ftP50, R.ftP95, D.slo.ft, extra, 20);
+		latency(LT, "Total time", sub, R.t, R.totP50, R.totP95, D.slo.total, extra, 20);
+	} else if (LT && TS) {
+		const sub = "The running stage's answers so far, shaded from p50 to p95";
+		if (TS.ttft) latency(LT, "Time to first token", sub, TS.t, TS.ttft.p50, TS.ttft.p95, D.slo.ft);
+		latency(LT, "End to end", "Iteration wall time, all steps, of the iterations that succeeded; " + sub.charAt(0).toLowerCase() + sub.slice(1), TS.t, TS.e2e.p50, TS.e2e.p95, D.slo.total);
+	}
+	if (LT && TS && TS.itl) {
+		const sc = msScale(0, TS.itl.p50, TS.itl.p95);
+		timeChart(LT, { title: D.itlName || "ITL", sub: "Time between tokens, or between SSE events when tokens are not counted", series: [{ name: "p50 - p95", color: "--s1", band: true, data: zip2(TS.t, TS.itl.p50, TS.itl.p95, sc.k) }, { name: "p50", color: "--s1", data: zip(TS.t, TS.itl.p50, sc.k) }], fmt: sc.fmt, unit: sc.unit });
+	}
+	if (LT && TS && TS.goodput.some((v) => v != null)) {
+		timeChart(LT, { title: "Goodput", sub: "Share of the running stage's finished iterations that met the SLO", series: [{ name: "goodput", color: "--s3", data: zip(TS.t, TS.goodput) }], fmt: (v) => num(v, 0), unit: "%", yMax: 100 });
+	}
+
+	/* stages: outcome per stage, latency distribution */
+	const named = (s, i) => (s.warmup && !/warm/i.test(s.name) ? `${s.name || "S" + (i + 1)} (warm-up)` : s.name || `S${i + 1}`);
+	function rowChart(card, title, sub, legend, rowsH, drawRows) {
+		h("h3", {}, card, title);
+		h("div", { class: "sub" }, card, sub);
+		const lg = h("div", { class: "legend" }, card);
+		for (const [n, c, k] of legend) legendItem(lg, n, c, k);
+		const holder = h("div", { class: "holder" }, card);
+		watch(holder, () => { holder.replaceChildren(); drawRows(holder, Math.max(280, holder.clientWidth)); });
+	}
+	const OC = document.getElementById("stage-outcomes");
+	if (OC && S.length) {
+		const hasGood = S.some((s) => s.good != null);
+		const parts = (hasGood ? [["good", "Within SLO", "--good"], ["late", "Succeeded, outside SLO", "--warn"]] : [["ok", "Succeeded", "--good"]]).concat([["rejected", "503", "--crit"], ["rateLimited", "429", "--serious"], ["otherFail", "Other failure", "--muted"]]);
+		rowChart(OC, "Outcome per stage", "Share of iterations; the count is beside each bar", parts.map(([, n, c]) => [n, c, "box"]), 34, (holder, W) => {
+			const rowH = 34, M = { l: 110, r: 70, t: 8, b: 8 };
+			const H = M.t + M.b + rowH * S.length, iw = W - M.l - M.r;
+			const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Outcome per stage" }, holder);
+			S.forEach((s, i) => {
+				const y0 = M.t + i * rowH, bh = 14, yb = y0 + (rowH - bh) / 2;
+				if (s.warmup) el("rect", { x: 0, y: y0, width: W, height: rowH, fill: "var(--bandw)" }, svg);
+				el("text", { x: M.l - 10, y: y0 + rowH / 2 + 4, "text-anchor": "end", class: "lab" }, svg, named(s, i));
+				el("text", { x: W - M.r + 8, y: y0 + rowH / 2 + 4 }, svg, num(s.iterations));
+				const failed = s.rejected + s.rateLimited + s.otherFail;
+				const n = Math.max(1, s.iterations, s.ok + failed);
+				const v = { good: s.good || 0, late: Math.max(0, s.ok - (s.good || 0)), ok: s.ok, rejected: s.rejected, rateLimited: s.rateLimited, otherFail: s.otherFail };
+				let x0 = M.l;
+				const segs = parts.filter(([k]) => v[k] > 0);
+				segs.forEach(([k, , col], j) => {
+					const w = (v[k] / n) * iw;
+					const r = el("rect", { x: x0, y: yb, width: Math.max(1, w - (j < segs.length - 1 ? 2 : 0)), height: bh, rx: 3, fill: `var(${col})`, tabindex: 0 }, svg);
+					const show = (ev) => {
+						const b = r.getBoundingClientRect();
+						showTip(ev.clientX ?? b.left + b.width / 2, ev.clientY ?? b.top, named(s, i), parts.map(([kk, nn, cc]) => ({ color: `var(${cc})`, box: true, value: `${num(v[kk])} (${pct((v[kk] / n) * 100)})`, name: nn })));
+					};
+					r.addEventListener("pointermove", show);
+					r.addEventListener("focus", show);
+					r.addEventListener("pointerleave", hideTip);
+					r.addEventListener("blur", hideTip);
+					x0 += w;
+				});
+			});
+		});
+	} else if (OC) OC.remove();
+
+	const DC = document.getElementById("stage-dist");
+	if (DC && S.some((s) => s.ft || s.total)) {
+		const hasFT = S.some((s) => s.ft);
+		const kinds = (hasFT ? [["ft", "First token", "--s1"]] : []).concat([["total", "Total", "--s2"]]);
+		let mx = 0;
+		for (const s of S) for (const [k] of kinds) if (s[k]) mx = Math.max(mx, s[k].p99 ?? s[k].p95 ?? 0);
+		for (const v of [D.slo.ft, D.slo.total]) if (v) mx = Math.max(mx, v);
+		const sc = mx >= 2000 ? { k: 1000, u: " s" } : { k: 1, u: " ms" };
+		const val = (v) => (v == null ? "-" : num(v / sc.k, sc.k > 1 && v < 10000 ? 1 : 0) + sc.u);
+		const leg = kinds.map(([, n, c]) => [n, c]);
+		if (D.slo.ft || D.slo.total) leg.push([`SLO: ${[D.slo.ft && hasFT ? "first token " + val(D.slo.ft) : "", D.slo.total ? "total " + val(D.slo.total) : ""].filter(Boolean).join(", ")}`, "--ref", "dash"]);
+		rowChart(DC, "Latency distribution per stage", "Dot p50, tick p95, ring p99; the line runs from p50 to p99", leg, 34, (holder, W) => {
+			const rowH = 34, M = { l: 110, r: 16, t: 22, b: 24 };
+			const H = M.t + M.b + rowH * S.length, iw = W - M.l - M.r;
+			const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Latency distribution per stage" }, holder);
+			const ticks = yTicks((mx / sc.k) * 1.03, Math.max(2, Math.min(5, Math.floor(iw / 70)))), top = ticks[ticks.length - 1];
+			const x = (v) => M.l + (v / sc.k / top) * iw;
+			for (const v of ticks) {
+				el("line", { x1: M.l + (v / top) * iw, x2: M.l + (v / top) * iw, y1: M.t, y2: H - M.b, stroke: v === 0 ? "var(--axis)" : "var(--grid)" }, svg);
+				el("text", { x: M.l + (v / top) * iw, y: H - M.b + 16, "text-anchor": "middle" }, svg, num(v) + sc.u);
+			}
+			for (const ms of [hasFT ? D.slo.ft : 0, D.slo.total]) if (ms) {
+				el("line", { x1: x(ms), x2: x(ms), y1: M.t - 4, y2: H - M.b, stroke: "var(--ref)", "stroke-dasharray": "4 4" }, svg);
+				el("text", { x: x(ms), y: M.t - 8, "text-anchor": "middle", class: "halo" }, svg, val(ms));
+			}
+			S.forEach((s, i) => {
+				const y0 = M.t + i * rowH;
+				if (s.warmup) el("rect", { x: 0, y: y0, width: W, height: rowH, fill: "var(--bandw)" }, svg);
+				el("text", { x: M.l - 10, y: y0 + rowH / 2 + 4, "text-anchor": "end", class: "lab" }, svg, named(s, i));
+				kinds.forEach(([k, , col], j) => {
+					const q = s[k];
+					if (!q || q.p50 == null) return;
+					const yy = y0 + rowH / 2 + (kinds.length > 1 ? (j ? 6 : -6) : 0);
+					el("line", { x1: x(q.p50), x2: x(q.p99 ?? q.p95), y1: yy, y2: yy, stroke: `var(${col})`, "stroke-width": 2, "stroke-linecap": "round" }, svg);
+					if (q.p95 != null) el("line", { x1: x(q.p95), x2: x(q.p95), y1: yy - 4, y2: yy + 4, stroke: `var(${col})`, "stroke-width": 2 }, svg);
+					if (q.p99 != null) el("circle", { cx: x(q.p99), cy: yy, r: 3.5, fill: "var(--card)", stroke: `var(${col})`, "stroke-width": 2 }, svg);
+					el("circle", { cx: x(q.p50), cy: yy, r: 4.5, fill: `var(${col})`, stroke: "var(--card)", "stroke-width": 2 }, svg);
+				});
+				const hit = el("rect", { x: 0, y: y0, width: W, height: rowH, fill: "transparent", tabindex: 0 }, svg);
+				const show = (ev) => {
+					hit.setAttribute("fill", "var(--band)");
+					const rows = [];
+					for (const [k, n, c] of kinds) {
+						const q = s[k];
+						if (!q) continue;
+						rows.push({ color: `var(${c})`, value: `${val(q.p50)} / ${val(q.p95)} / ${val(q.p99)}`, name: `${n.toLowerCase()} p50 / p95 / p99` });
+						rows.push({ color: null, value: `${val(q.min)} - ${val(q.max)}`, name: `${n.toLowerCase()} min - max` });
+					}
+					rows.push({ color: null, value: num(s.ok), name: "succeeded" });
+					const r = hit.getBoundingClientRect();
+					showTip(ev.clientX ?? r.left + r.width / 2, ev.clientY ?? r.top, named(s, i), rows);
+				};
+				const off = () => { hit.setAttribute("fill", "transparent"); hideTip(); };
+				hit.addEventListener("pointermove", show);
+				hit.addEventListener("focus", show);
+				hit.addEventListener("pointerleave", off);
+				hit.addEventListener("blur", off);
+			});
+		});
+	} else if (DC) DC.remove();
+	const grid = document.getElementById("stagecharts");
+	if (grid && !grid.children.length) grid.remove();
+	for (const id of ["load", "latency"]) {
+		const g = document.getElementById(id);
+		if (g && !g.children.length) g.closest("section").remove();
+	}
+
+	/* throughput per GPU against interactivity: one point per stage, a line per run */
+	const P = D.pareto;
+	const PC = P && P.series && P.series.length ? document.getElementById("pareto") : null;
+	if (PC) {
+		const colors = ["--s1", "--s2", "--s3", "--s4", "--s5"];
+		const msText = (v) => (v == null ? "-" : v >= 1000 ? num(v / 1000, 2) + " s" : num(v, v < 10 ? 1 : 0) + " ms");
+		const unit = P.series.some((s) => s.unit === "chunks") ? "chunks" : "tok";
+		const gpus = P.series.length === 1 ? P.series[0].gpus : 0;
+		h("h3", {}, PC, `Throughput${gpus > 1 ? " per GPU" : ""} against speed per user`);
+		h("div", { class: "sub" }, PC, `One point per stage, labelled by its concurrency; up and to the right is better. Throughput is ${unit}/s ${gpus > 1 ? "per GPU, of " + gpus : "per GPU"}; speed per user is the median answer's ${unit}/s after its first token.`);
+		const lg = h("div", { class: "legend" }, PC);
+		P.series.forEach((s, i) => legendItem(lg, s.label, colors[i % colors.length]));
+		const refs = (P.tiers || []).filter((t) => t.tpot_ms > 0).map((t) => ({ x: 1000 / t.tpot_ms, name: t.name, ms: t.tpot_ms }));
+		if (refs.length) legendItem(lg, "TPOT limits of the SLO tiers, as " + unit + "/s per user", "--ref", "dash");
+		const holder = h("div", { class: "holder" }, PC);
+		const pts = [];
+		P.series.forEach((s, si) => {
+			const ordered = s.points.filter((p) => p.user != null && p.gpu != null).slice().sort((a, b) => (a.c || 0) - (b.c || 0));
+			ordered.forEach((p) => pts.push({ s, si, p }));
+			s._pts = ordered;
+		});
+		let xMax = 0, yMax = 0;
+		for (const q of pts) { xMax = Math.max(xMax, q.p.user); yMax = Math.max(yMax, q.p.gpu); }
+		for (const r of refs) if (r.x < xMax * 3) xMax = Math.max(xMax, r.x);
+		watch(holder, () => {
+			holder.replaceChildren();
+			const W = holder.clientWidth, H = Math.round(Math.max(260, Math.min(400, W * 0.55)));
+			const multi = P.series.length > 1;
+			const M = { t: 18, r: 16, b: 40, l: 56 };
+			const iw = W - M.l - M.r, ih = H - M.t - M.b;
+			const xt = yTicks(xMax * 1.05, Math.max(3, Math.floor(iw / 90))), yt = yTicks(yMax * 1.05, 4);
+			const xTop = xt[xt.length - 1] || 1, yTop = yt[yt.length - 1] || 1;
+			const x = (v) => M.l + (v / xTop) * iw, y = (v) => M.t + ih - (v / yTop) * ih;
+			const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", tabindex: 0, "aria-label": "Throughput against speed per user, one line per run" }, holder);
+			for (const v of yt) {
+				el("line", { x1: M.l, x2: M.l + iw, y1: y(v), y2: y(v), stroke: "var(--grid)" }, svg);
+				el("text", { x: M.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg, num(v));
+			}
+			for (const v of xt) {
+				el("line", { x1: x(v), x2: x(v), y1: M.t + ih, y2: M.t + ih + 4, stroke: "var(--axis)" }, svg);
+				el("text", { x: x(v), y: M.t + ih + 17, "text-anchor": "middle" }, svg, num(v));
+			}
+			el("line", { x1: M.l, x2: M.l + iw, y1: M.t + ih, y2: M.t + ih, stroke: "var(--axis)" }, svg);
+			el("text", { x: M.l + iw / 2, y: H - 4, "text-anchor": "middle" }, svg, `${unit}/s per user`);
+			el("text", { x: 12, y: M.t + ih / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${M.t + ih / 2})` }, svg, `${unit}/s per GPU`);
+			const placed = [];
+			const free = (lx, ly, w) => !placed.some((q) => Math.abs(q.y - ly) < 12 && lx < q.x + q.w && q.x < lx + w);
+			// tier labels step down a line when the previous one would reach them
+			let lastEnd = -Infinity, row = 0;
+			for (const r of refs.slice().sort((a, b) => a.x - b.x)) {
+				if (r.x > xTop) continue;
+				const label = `${r.name} ${r.ms} ms`;
+				row = x(r.x) + 4 < lastEnd + 6 ? row + 1 : 0;
+				lastEnd = x(r.x) + 4 + label.length * 6.2;
+				el("line", { x1: x(r.x), x2: x(r.x), y1: M.t, y2: M.t + ih, stroke: "var(--ref)", "stroke-dasharray": "4 4" }, svg);
+				el("text", { x: x(r.x) + 4, y: M.t + 10 + row * 14, class: "halo" }, svg, label);
+				placed.push({ x: x(r.x) + 4, y: M.t + 6 + row * 14, w: label.length * 6.2 });
+			}
+			// every point is an obstacle for the labels, so no label covers another run's point
+			for (const q of pts) placed.push({ x: x(q.p.user) - 6, y: y(q.p.gpu) + 4, w: 12 });
+			P.series.forEach((s, si) => {
+				const c = `var(${colors[si % colors.length]})`;
+				const ps = s._pts;
+				if (ps.length > 1) el("path", { d: ps.map((p, i) => `${i ? "L" : "M"}${x(p.user)},${y(p.gpu)}`).join(""), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+				const room = iw / Math.max(1, ps.length) > 26;
+				ps.forEach((p, i) => {
+					el("circle", { cx: x(p.user), cy: y(p.gpu), r: 4.5, fill: c, stroke: "var(--card)", "stroke-width": 2 }, svg);
+					const label = p.c ? String(p.c) : p.stage, lx = x(p.user) + 7, ly = y(p.gpu) - 7, lw = label.length * 6.2;
+					if ((room || i === 0 || i === ps.length - 1) && free(lx, ly, lw)) {
+						el("text", { x: lx, y: ly, class: "halo" }, svg, label);
+						placed.push({ x: lx, y: ly, w: lw });
+					}
+				});
+			});
+			const ring = el("circle", { r: 8, fill: "none", stroke: "var(--ink2)", "stroke-width": 1.5, visibility: "hidden" }, svg);
+			const pick = (ev) => {
+				const b = svg.getBoundingClientRect();
+				const px = ((ev.clientX - b.left) / b.width) * W, py = ((ev.clientY - b.top) / b.height) * H;
+				let best = null, bd = 24 * 24;
+				for (const q of pts) {
+					const d = (x(q.p.user) - px) ** 2 + (y(q.p.gpu) - py) ** 2;
+					if (d < bd) { bd = d; best = q; }
+				}
+				if (!best) { ring.setAttribute("visibility", "hidden"); hideTip(); return; }
+				const p = best.p, c = `var(${colors[best.si % colors.length]})`;
+				ring.setAttribute("cx", x(p.user)); ring.setAttribute("cy", y(p.gpu)); ring.setAttribute("visibility", "visible");
+				showTip(ev.clientX, ev.clientY, `${multi ? best.s.label + " · " : ""}${p.stage}${p.c ? ", concurrency " + p.c : ""}`, [
+					{ value: num(p.gpu), name: `${unit}/s per GPU`, color: c },
+					{ value: num(p.user, 1), name: `${unit}/s per user`, color: c },
+					{ value: `${msText(p.ttft50)} / ${msText(p.ttft99)}`, name: "TTFT p50 / p99" },
+					{ value: `${msText(p.tpot50)} / ${msText(p.tpot99)}`, name: "TPOT p50 / p99" },
+					{ value: num(p.n), name: "requests" },
+				]);
+			};
+			svg.addEventListener("pointermove", pick);
+			svg.addEventListener("pointerleave", () => { ring.setAttribute("visibility", "hidden"); hideTip(); });
+		});
+	}
+
+	const btn = document.getElementById("theme");
+	if (btn) {
+		btn.hidden = false;
+		btn.addEventListener("click", () => {
+			const root = document.documentElement;
+			const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+			root.dataset.theme = dark ? "light" : "dark";
+		});
+	}
+})();
+</script>
+</body>
+</html>
